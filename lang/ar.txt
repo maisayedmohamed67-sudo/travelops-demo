@@ -295,6 +295,7 @@ My on-time rate today = التزامي بالموعد اليوم
 avg # min = المتوسط # دقيقة
 Waiting for me (#) = في انتظاري (#)
 All in my services (#) = كل خدماتي (#)
+In pricing now (#) = في التسعير الآن (#)
 Waiting on Operations (#) = في انتظار العمليات (#)
 Decided today (#) = قرارات اليوم (#)
 Nothing is waiting for you right now. = لا شيء في انتظارك الآن.
