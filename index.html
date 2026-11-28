@@ -3939,14 +3939,16 @@ function mgrStats(id){const rs=prAllRounds().filter(o=>o.x.respondedAt&&o.x.resp
 /* ---------------- Manager queue page ---------------- */
 function renderPricing(){const u=me(),cats=Object.keys(SVC_TYPES).filter(c=>canPriceCat(u,c)),pricer=cats.length>0,all=prRows();
   const pendAll=all.filter(o=>o.s.pricing.state==='Pending'&&!o.x.respondedAt);
-  const mine=pendAll.filter(o=>o.x.managerId===u.id),inCats=pricer?pendAll.filter(o=>canPriceCat(u,o.s.type)):pendAll;
-  const ops=all.filter(o=>o.s.pricing.state==='Clarification'&&(pricer?(o.x.respondedBy===u.id||(u.isAdmin&&canPriceCat(u,o.s.type))):true));
-  const done=prAllRounds().filter(o=>o.x.respondedAt>=prDay0()&&(pricer?o.x.respondedBy===u.id:true)&&canSee(o.r,u)).sort((a,b)=>b.x.respondedAt-a.x.respondedAt);
-  if(!PQ.tab||(!pricer&&PQ.tab==='me'))PQ.tab=pricer?'me':'all';
+  // An Admin sees every pricing request, also in services they do not price themselves.
+  const narrow=pricer&&!u.isAdmin;
+  const mine=pendAll.filter(o=>o.x.managerId===u.id),inCats=narrow?pendAll.filter(o=>canPriceCat(u,o.s.type)):pendAll;
+  const ops=all.filter(o=>o.s.pricing.state==='Clarification'&&(narrow?o.x.respondedBy===u.id:true));
+  const done=prAllRounds().filter(o=>o.x.respondedAt>=prDay0()&&(narrow?o.x.respondedBy===u.id:true)&&canSee(o.r,u)).sort((a,b)=>b.x.respondedAt-a.x.respondedAt);
+  if(!PQ.tab||(!pricer&&PQ.tab==='me'))PQ.tab=pricer&&(mine.length||!u.isAdmin)?'me':'all';
   const st=mgrStats(u.id),q=PQ.q.trim().toLowerCase();
   const match=o=>!q||[o.r.id,o.r.customer.agency,o.s.title,supName(o.s)].join(' ').toLowerCase().includes(q);
   const lists={me:mine,all:inCats,ops,done},list=(lists[PQ.tab]||[]).filter(match).sort((a,b)=>PQ.tab==='done'?b.x.respondedAt-a.x.respondedAt:a.x.deadline-b.x.deadline);
-  const tabs=(pricer?[['me','Waiting for me',mine.length]]:[]).concat([['all',pricer?'All in my services':'In pricing now',inCats.length],['ops','Waiting on Operations',ops.length],['done',pricer?'Decided today':'Decided today',done.length]]);
+  const tabs=(pricer?[['me','Waiting for me',mine.length]]:[]).concat([['all',narrow?'All in my services':'In pricing now',inCats.length],['ops','Waiting on Operations',ops.length],['done','Decided today',done.length]]);
   const kpi=(k,n,l,sub,col,on)=>`<button type="button" class="pq-kpi${on?' on':''}" onclick="PQ.tab='${k}';render()"><b style="color:${col}">${n}</b><span class="l">${l}</span><span class="s">${sub}</span></button>`;
   const rate=st.today?Math.round(st.on/st.today*100):null;
   $('#view').innerHTML=`<div class="pq">
