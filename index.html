@@ -242,6 +242,8 @@ button,input,select,textarea{color:var(--ink)}
 .rooms{display:grid;gap:10px}.room{border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:#fbfcfe}.roomh{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
 .rcost{display:grid;gap:6px}.rcrow{display:grid;grid-template-columns:minmax(0,1fr) 150px minmax(0,1fr);gap:10px;align-items:center;border:1px solid var(--line);border-radius:9px;padding:6px 10px;background:#fbfcfe}.rcname{min-width:0;overflow-wrap:anywhere}
 @media (max-width:640px){.rcrow{grid-template-columns:1fr 1fr}.rcsub{grid-column:1/-1}}
+.sa-list{display:grid;gap:8px;margin-top:12px}.sa-row{display:grid;grid-template-columns:auto minmax(0,1fr) 220px;gap:10px;align-items:center;border:1px solid var(--line);border-radius:9px;padding:8px 10px}.sa-svc{min-width:0;overflow-wrap:anywhere}
+@media (max-width:640px){.sa-row{grid-template-columns:auto 1fr}.sa-row select{grid-column:1/-1}}
 .stepper{display:flex;align-items:center;gap:10px;height:36px}.stepper b{min-width:18px;text-align:center;font-size:15px}
 .segs{display:grid;gap:8px;margin-bottom:6px}.segrow{display:grid;grid-template-columns:26px repeat(2,minmax(0,1fr)) repeat(2,minmax(0,1.3fr)) minmax(0,.7fr) minmax(0,.8fr) 34px;gap:8px;align-items:end;border:1px solid var(--line);border-radius:9px;padding:8px;background:#fbfcfe}
 .paxrow{display:grid;grid-template-columns:2fr 1fr 1.2fr 1.2fr 1.4fr 34px;gap:6px;margin-bottom:6px}.paxrow.t3{grid-template-columns:1.4fr 1.2fr 1fr 34px}
@@ -4064,6 +4066,23 @@ function openSend(rid,sid){const r=getReq(rid),s=svcOf(r,sid),b=pricingBlockers(
   <div class="small muted" style="margin-top:6px">The manager has ${S.settings.pricingSlaMinutes} minutes to answer. You'll get a notification.</div>
   <div class="flex" style="justify-content:flex-end;margin-top:12px"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" id="spGo" onclick="doSend('${rid}','${sid}')">Send for approval</button></div>`,'540px')}
 function doSend(rid,sid){const m=document.querySelector('input[name=spm]:checked');if(!m){toast('Choose a manager','warn');return}const e=sendPricing(rid,sid,m.value,($('#spn')?.value||'').trim());if(e.length){toast(e[0],'warn');return}closeModal();commit();toast('Sent to '+ename(m.value)+' for pricing')}
+/* Send all eligible: the employee chooses the pricing manager for each service (the same manager may take several). */
+sendAll=function(rid){const r=getReq(rid),ok=[],skip=[];
+  r.services.forEach(s=>{if(s.status==='Cancelled'||!['Not submitted','Rejected','Reapproval required'].includes(s.pricing.state))return;const b=pricingBlockers(s);if(b.length)skip.push(b[0]);else if(!pricers(s.type).length)skip.push(`${s.title}: No pricing manager for ${SVC_TYPES[s.type]}. An Admin can add one in Admin & Permissions.`);else ok.push(s)});
+  const waiting=r.services.filter(s=>s.status!=='Cancelled'&&['Pending','Clarification'].includes(s.pricing.state)).length;
+  const skipH=skip.length?`<p class="b" style="margin-top:12px">Not ready to send:</p><ul class="small">${skip.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'';
+  const waitH=waiting?`<p class="small muted">${waiting} service(s) already waiting for pricing or clarification.</p>`:'';
+  if(!ok.length)return modal(`<h2>Send for pricing</h2><p>No service is ready to send.</p>${skipH}${waitH}<div class="flex" style="justify-content:flex-end"><button class="btn primary" onclick="closeModal()">OK</button></div>`,'540px');
+  modal(`<h2>Send for pricing</h2><div class="small muted">${r.id} · choose the pricing manager for each service. One manager can take several services.</div>
+   <div class="sa-list">${ok.map(s=>{const def=defaultPricer(s.type);return `<div class="sa-row"><label class="flex small" style="gap:6px"><input type="checkbox" class="sa-on" data-sid="${s.id}" checked style="width:auto"></label>
+     <div class="sa-svc"><span class="chip t-${s.type}">${SVC_SHORT[s.type]}</span> <b>${esc(s.title)}</b><div class="small muted">Supplier cost ${esc(costTxt(s))}</div></div>
+     <select class="ctl" id="sa-${s.id}" aria-label="Pricing manager for ${esc(s.title)}">${pricers(s.type).map(id=>`<option value="${id}" ${id===def?'selected':''}>${esc(ename(id))} · ${pendingLoad(id)} in queue</option>`).join('')}</select></div>`}).join('')}</div>
+   ${skipH}${waitH}
+   <div class="flex" style="justify-content:flex-end;margin-top:12px"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" onclick="doSendAll('${rid}')">Send for approval</button></div>`,'640px')};
+function doSendAll(rid){const r=getReq(rid),sent=[],err=[];
+  document.querySelectorAll('.sa-on').forEach(c=>{if(!c.checked)return;const sid=c.dataset.sid,s=svcOf(r,sid),m=$('#sa-'+sid)?.value;if(!s||!m)return;const e=sendPricing(rid,sid,m,'');if(e.length)err.push(`${s.title}: ${e[0]}`);else sent.push(`${s.title} → ${ename(m)}`)});
+  if(!sent.length&&!err.length){toast('Tick at least one service','warn');return}
+  commit();modal(`<h2>Sent for pricing</h2><p class="b">${sent.length} service(s) sent${sent.length?':':'.'}</p>${sent.length?`<ul class="small">${sent.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${err.length?`<p class="b">Not sent:</p><ul class="small">${err.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}<div class="flex" style="justify-content:flex-end"><button class="btn primary" onclick="closeModal()">OK</button></div>`,'540px')}
 
 /* ===================== v10 — New Request redesign: live summary, demo inbox, recent customers, quick add, trip by day, autosave ===================== */
 const NR_AUTOSAVE_MS=2500;let NR_T=null;

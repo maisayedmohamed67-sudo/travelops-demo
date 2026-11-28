@@ -3516,3 +3516,13 @@ Enter check-in and check-out to count the nights. = اكتب تاريخ الوص
 Room #: # = غرفة #: #
 Room #: unknown = غرفة #: غير معروف
 per night × # night(s) = في الليلة × # ليلة
+## Send all for pricing, a manager per service
+choose the pricing manager for each service. One manager can take several services. = اختار مدير التسعير لكل خدمة. ينفع مدير واحد ياخد أكتر من خدمة.
+# in queue = # في الانتظار
+Supplier cost # = تكلفة المورد #
+Not ready to send: = غير جاهز للإرسال:
+Sent for pricing = اتبعت للتسعير
+No service is ready to send. = مفيش خدمة جاهزة للإرسال.
+Tick at least one service = اختار خدمة واحدة على الأقل
+# service(s) sent: = اتبعت # خدمة:
+# service(s) sent. = اتبعت # خدمة.
