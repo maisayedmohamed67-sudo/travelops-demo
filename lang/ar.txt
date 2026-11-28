@@ -3505,3 +3505,13 @@ Finance rights on top of the role: = صلاحيات مالية زيادة على
 blank = no limit = فارغ يعني بدون حد
 on = مفعّل
 off = متوقف
+## Hotel cost per room
+Each room its own price per night = سعر لكل غرفة في الليلة
+Price per night for each room = سعر الليلة لكل غرفة
+# for # night(s) = # عن # ليلة
+# of # rooms priced = # من # غرف متسعّرة
+Add the rooms first. Each room gets its own price per night. = أضف الغرف الأول، وكل غرفة ليها سعر الليلة بتاعها.
+Enter check-in and check-out to count the nights. = اكتب تاريخ الوصول والمغادرة عشان تتحسب الليالي.
+Room #: # = غرفة #: #
+Room #: unknown = غرفة #: غير معروف
+per night × # night(s) = في الليلة × # ليلة

@@ -240,6 +240,8 @@ button,input,select,textarea{color:var(--ink)}
 .titlerow{display:flex;align-items:center;gap:10px;margin:10px 0 2px;flex-wrap:wrap}.titlerow .ctl{max-width:460px}
 .adv{margin-top:12px;border:1px dashed #cdd6e3;border-radius:8px;padding:8px 12px;background:#fbfcfe}.adv>summary{cursor:pointer;font-size:12.5px;font-weight:600;color:#3b4a61}
 .rooms{display:grid;gap:10px}.room{border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:#fbfcfe}.roomh{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.rcost{display:grid;gap:6px}.rcrow{display:grid;grid-template-columns:minmax(0,1fr) 150px minmax(0,1fr);gap:10px;align-items:center;border:1px solid var(--line);border-radius:9px;padding:6px 10px;background:#fbfcfe}.rcname{min-width:0;overflow-wrap:anywhere}
+@media (max-width:640px){.rcrow{grid-template-columns:1fr 1fr}.rcsub{grid-column:1/-1}}
 .stepper{display:flex;align-items:center;gap:10px;height:36px}.stepper b{min-width:18px;text-align:center;font-size:15px}
 .segs{display:grid;gap:8px;margin-bottom:6px}.segrow{display:grid;grid-template-columns:26px repeat(2,minmax(0,1fr)) repeat(2,minmax(0,1.3fr)) minmax(0,.7fr) minmax(0,.8fr) 34px;gap:8px;align-items:end;border:1px solid var(--line);border-radius:9px;padding:8px;background:#fbfcfe}
 .paxrow{display:grid;grid-template-columns:2fr 1fr 1.2fr 1.2fr 1.4fr 34px;gap:6px;margin-bottom:6px}.paxrow.t3{grid-template-columns:1.4fr 1.2fr 1fr 34px}
@@ -1219,7 +1221,7 @@ const TRIP_TYPES=['One Way','Return','Multi-City'];
 const CABINS=['Economy','Premium Economy','Business','First'];
 const VIP_SERVICES=['Arrival Meet & Assist','Departure Assistance','Transit Assistance','VIP Meeting / Lounge'];
 const SUP_METHODS=['Email','Phone','WhatsApp','Supplier portal'];
-const UNITS={vip:[['total','Total service cost'],['pp','Per person']],hotel:[['total','Total stay cost'],['prn','Per room per night'],['pr','Per room (whole stay)']],flight:[['total','Total cost'],['pt','Per ticket (all passengers)']],transport:[['total','Total cost'],['pv','Per vehicle'],['pvd','Per vehicle per day']],other:[['total','Total service cost'],['pp','Per person']]};
+const UNITS={vip:[['total','Total service cost'],['pp','Per person']],hotel:[['rooms','Each room its own price per night'],['total','Total stay cost'],['prn','Per room per night'],['pr','Per room (whole stay)']],flight:[['total','Total cost'],['pt','Per ticket (all passengers)']],transport:[['total','Total cost'],['pv','Per vehicle'],['pvd','Per vehicle per day']],other:[['total','Total service cost'],['pp','Per person']]};
 const OTHER_LABEL={'Restaurants':'Restaurant Reservation','Museums':'Museum Visit','Yachts / Boats':'Yacht / Boat Trip','Nile cruise':'Nile Cruise','Tour guide':'Tour Guide','Visa services':'Visa Services'};
 const DEFAULT_TEMPLATES=[
   {id:'tp1',name:'Acknowledgement',subject:'RE: {subject}',body:'Dear {contact},\n\nThank you for your request. We have registered it under reference {ticket} and are checking availability and rates with our partners. We will come back to you shortly with a quotation.\n\nKind regards,\n{employee}\n{company}'},
@@ -1287,9 +1289,14 @@ function svcMissing(s){const b=s.bk||{},m=[],need=(c,l,k)=>{if(!c)m.push({k,l})}
   Object.entries(rangeErrors(s)).forEach(([k,l])=>m.push({k,l}));return m}
 const costKnown=s=>s.cost!==null&&s.cost!==undefined&&s.cost!==''&&(+s.cost>0||(+s.cost===0&&s.costZero));
 const costTxt=s=>costKnown(s)?money(s.cost,s.currency):'Unknown';
-function unitQty(s,u){const b=s.bk||{};switch(u||s.unit){case 'pp':return +b.pax||0;case 'prn':return (b.rooms||[]).length*hotelNights(b);case 'pr':return (b.rooms||[]).length;case 'pt':return (+b.adults||0)+(+b.children||0)+(+b.infants||0);case 'pv':return +b.vehicles||0;case 'pvd':return (+b.vehicles||0)*rentDays(b);default:return 1}}
-function unitQtyText(s){const b=s.bk||{};switch(s.unit){case 'prn':return `${(b.rooms||[]).length} room(s) × ${hotelNights(b)} night(s)`;case 'pr':return `${(b.rooms||[]).length} room(s)`;case 'pp':return `${+b.pax||0} person(s)`;case 'pt':return `${unitQty(s,'pt')} ticket(s)`;case 'pv':return `${+b.vehicles||0} vehicle(s)`;case 'pvd':return `${+b.vehicles||0} vehicle(s) × ${rentDays(b)} day(s)`}return''}
-function recalcCost(s){if(s.costMode==='unit'){const q=unitQty(s),u=s.unitCost;s.cost=(u!==null&&u!==undefined&&u!==''&&q>0)?Math.round(+u*q*100)/100:null}if(s.cost===0&&!s.costZero)s.cost=null}
+function unitQty(s,u){const b=s.bk||{};switch(u||s.unit){case 'pp':return +b.pax||0;case 'rooms':case 'prn':return (b.rooms||[]).length*hotelNights(b);case 'pr':return (b.rooms||[]).length;case 'pt':return (+b.adults||0)+(+b.children||0)+(+b.infants||0);case 'pv':return +b.vehicles||0;case 'pvd':return (+b.vehicles||0)*rentDays(b);default:return 1}}
+function unitQtyText(s){const b=s.bk||{};switch(s.unit){case 'rooms':case 'prn':return `${(b.rooms||[]).length} room(s) × ${hotelNights(b)} night(s)`;case 'pr':return `${(b.rooms||[]).length} room(s)`;case 'pp':return `${+b.pax||0} person(s)`;case 'pt':return `${unitQty(s,'pt')} ticket(s)`;case 'pv':return `${+b.vehicles||0} vehicle(s)`;case 'pvd':return `${+b.vehicles||0} vehicle(s) × ${rentDays(b)} day(s)`}return''}
+// Hotel "rooms" basis: each room has its own price per night (bk.rooms[i].cost); the total is the sum × nights, known only when every room has a price.
+const roomRate=rm=>rm&&rm.cost!==null&&rm.cost!==undefined&&rm.cost!==''?+rm.cost:null;
+function roomsCost(s){const R=(s.bk||{}).rooms||[],n=hotelNights(s.bk||{}),known=R.filter(rm=>roomRate(rm)!==null),sum=Math.round(known.reduce((a,rm)=>a+roomRate(rm),0)*n*100)/100;return{rooms:R.length,nights:n,priced:known.length,sum,done:R.length>0&&n>0&&known.length===R.length}}
+function roomRatesText(s){const R=(s.bk||{}).rooms||[],n=hotelNights(s.bk||{});return R.map((rm,i)=>roomRate(rm)===null?`Room ${i+1}: unknown`:`Room ${i+1}: ${money(roomRate(rm),s.currency)}`).concat([`per night × ${n} night(s)`]).join(' · ')}
+function recalcCost(s){if(s.costMode==='unit'&&s.unit==='rooms'){const c=roomsCost(s);s.cost=c.done?c.sum:null;if(s.cost===0&&!s.costZero)s.cost=null;return}
+  if(s.costMode==='unit'){const q=unitQty(s),u=s.unitCost;s.cost=(u!==null&&u!==undefined&&u!==''&&q>0)?Math.round(+u*q*100)/100:null}if(s.cost===0&&!s.costZero)s.cost=null}
 function pricingReady(s){const m=svcMissing(s);if(m.length)return{ok:false,why:'Missing information: '+m.map(x=>x.l).join(', ')};if(!s.supplierId)return{ok:false,why:'No supplier selected'};if(!costKnown(s))return{ok:false,why:'Awaiting supplier cost'};return{ok:true,why:'Ready for pricing'}}
 function completeness(s){const m=svcMissing(s);return m.length?{ok:false,text:'Incomplete — missing information',missing:m}:{ok:true,text:'Complete',missing:[]}}
 function sumByCurrency(list,fn){const o={};list.forEach(x=>{const v=fn(x);if(v&&v.amount!=null){o[v.currency]=(o[v.currency]||0)+ +v.amount}});return o}
@@ -1455,7 +1462,7 @@ function roundsTable(list,withReq){return `<div style="overflow-x:auto"><table c
   <td>${x.decision?`<b>${x.decision}</b>${x.decision==='Approved'?' '+money(x.sell,x.currency):''}${x.comment?`<div class="small muted">${esc(x.comment)}</div>`:''}`:'—'}${x.kind==='revision'?`<div class="small muted">proposed ${money(x.proposedSell,x.currency)}</div>`:''}${x.answer?`<div class="small">↳ Answer: ${esc(x.answer)}</div>`:''}</td></tr>`}).join('')}</tbody></table></div>`}
 
 function srcText(r){const m=r.contactMethod||'Email';if(m==='Email')return 'Email'+(r.outlook&&r.outlook.fromAddress?' from '+r.outlook.fromAddress:'')+(r.outlook&&r.outlook.subject?` (Outlook) · “${r.outlook.subject}”`:r.outlookRef?` · “${r.outlookRef}”`:'');return m+(r.contactRef?' · '+r.contactRef:'')}
-function bkSummary(s){const kv=[['Service',s.title],['Dates',svcDates(s)],['Quantity',qtyText(s)],['Supplier cost',costTxt(s)+(s.costMode==='unit'&&costKnown(s)?` (${money(s.unitCost,s.currency)} × ${unitQtyText(s)})`:'')],['Details',s.details]];return kv.filter(x=>x[1]).map(([l,v])=>`<span>${l}</span><span>${esc(v)}</span>`).join('')}
+function bkSummary(s){const kv=[['Service',s.title],['Dates',svcDates(s)],['Quantity',qtyText(s)],['Supplier cost',costTxt(s)+(s.costMode==='unit'&&costKnown(s)?(s.unit==='rooms'?' · '+roomRatesText(s):` (${money(s.unitCost,s.currency)} × ${unitQtyText(s)})`):'')],['Details',s.details]];return kv.filter(x=>x[1]).map(([l,v])=>`<span>${l}</span><span>${esc(v)}</span>`).join('')}
 
 /* ===================== Request & service mutations ===================== */
 function priceImpact(r,s,what){const p=s.pricing;
@@ -1463,7 +1470,7 @@ function priceImpact(r,s,what){const p=s.pricing;
     notify([p.approvedBy],`Reapproval needed: ${s.title} (${r.id}) — ${what} changed after approval.`,r.id);toast('Approved price invalidated — send the service for reapproval','warn')}
   else if(p.state==='Pending'){const x=lastRound(s);x.cost=s.cost;x.currency=s.currency;log(r,`${what} changed while waiting for pricing approval: ${s.title} (now ${costTxt(s)})`,'system');
     notify([x.managerId],`Updated while pending: ${s.title} (${r.id}) — ${what} changed, cost now ${costTxt(s)}.`,'pricing')}}
-function newSvc(type,cur){const s={id:uid('s'),type,title:'',titleCustom:false,details:'',supplierId:null,supplierName:'',currency:cur||'USD',costMode:'total',unit:'total',unitCost:null,cost:null,costZero:false,sell:0,draftSell:0,status:'Pending',deadline:null,
+function newSvc(type,cur){const s={id:uid('s'),type,title:'',titleCustom:false,details:'',supplierId:null,supplierName:'',currency:cur||'USD',costMode:type==='hotel'?'unit':'total',unit:type==='hotel'?'rooms':'total',unitCost:null,cost:null,costZero:false,sell:0,draftSell:0,status:'Pending',deadline:null,
   comm:{contactedAt:null,method:'',responseDeadline:null,respondedAt:null,responsible:null,log:[]},booking:{},bk:type==='hotel'?{rooms:[]}:type==='flight'?{tripType:'',segments:[]}:{},pricing:{state:'Not submitted',rounds:[]}};refreshTitle(s);return s}
 function askRemoveSvc(rid,sid){const r=getReq(rid),s=svcOf(r,sid);
   modal(`<h2>Remove service?</h2><p class="muted">“${esc(s.title)}” will be removed from ${r.id}. This is logged in the activity history.</p><div class="flex" style="justify-content:flex-end"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" style="background:var(--red);border-color:var(--red)" onclick="removeSvc('${rid}','${sid}')">Remove</button></div>`,'420px')}
@@ -1787,10 +1794,20 @@ function svcCostBlock(s,ctx){if(costLocked(s))return `<div class="fgrid">${FL('S
    ${FL('Supplier',combo(B.id('supplierId'),supplierItems(s),s.supplierId,ctx.b('supplierId','text'),{ph:'Search approved suppliers…',search:`Approved ${SVC_TYPES[s.type]} suppliers`,add:ctx.supReq?{label:ad?'+ Add supplier (Admin)':'+ New supplier request',h:ctx.supReq}:null}),{span:2,id:B.id('supplierId'),err:(ctx.errs||{}).supplierId,hint:qq&&qq.status==='Pending'?`<span class="amber">⏳ “${esc(qq.name)}” awaiting Admin approval</span>`:'Only approved suppliers for this category.'})}
    ${FL('Cost basis',B.sel('unit',units,{ph:'Select…'}).replace('<option value="">Select…</option>',''),{id:B.id('unit')})}
    ${FL('Currency',B.sel('currency',CURRENCIES).replace('<option value="">Select…</option>',''),{id:B.id('currency')})}
-   ${s.costMode==='unit'?FL('Unit cost',B.nm('unitCost',{t:'num',step:'0.01',ph:'Unknown'}),{id:B.id('unitCost'),err:(ctx.errs||{}).cost})+FL('Quantity',`<div class="ctl ro" title="${esc(unitQtyText(s))}">${q||'—'} <span class="muted small">&nbsp;${esc(unitQtyText(s))}</span></div>`,{auto:true})+FL('Total supplier cost',`<div class="ctl ro b">${costKnown(s)?money(s.cost,s.currency):'<span class="muted">Unknown</span>'}</div>`,{auto:true,span:2})
+   ${s.costMode==='unit'&&s.unit==='rooms'?roomCostRows(s,ctx,B)
+     :s.costMode==='unit'?FL('Unit cost',B.nm('unitCost',{t:'num',step:'0.01',ph:'Unknown'}),{id:B.id('unitCost'),err:(ctx.errs||{}).cost})+FL('Quantity',`<div class="ctl ro" title="${esc(unitQtyText(s))}">${q||'—'} <span class="muted small">&nbsp;${esc(unitQtyText(s))}</span></div>`,{auto:true})+FL('Total supplier cost',`<div class="ctl ro b">${costKnown(s)?money(s.cost,s.currency):'<span class="muted">Unknown</span>'}</div>`,{auto:true,span:2})
      :FL('Total supplier cost',B.nm('cost',{t:'num',step:'0.01',ph:'Unknown — enter when received'}),{span:2,id:B.id('cost'),err:(ctx.errs||{}).cost,hint:'Fixed package price or total. Leave empty while unknown.'})}
    ${ad?FL('Genuine zero cost',`<label class="flex small" style="height:36px"><input type="checkbox" style="width:auto" ${s.costZero?'checked':''} onchange="${ctx.b('costZero','bool').replace('this.value','this.checked')}"> Complimentary (records $0 on purpose)</label>`,{span:2}):''}
   </div>`}
+const rcSub=(s,i)=>{const r=roomRate(s.bk.rooms[i]),n=hotelNights(s.bk);return r===null?'—':`${money(Math.round(r*n*100)/100,s.currency)} for ${n} night(s)`};
+const rcTotal=s=>{const c=roomsCost(s);return costKnown(s)?money(s.cost,s.currency):`<span class="muted">${c.priced?`${c.priced} of ${c.rooms} rooms priced`:'Unknown'}</span>`};
+function roomCostRows(s,ctx,B){const R=s.bk.rooms||[],c=roomsCost(s);
+  if(!R.length)return `<div class="fld s4 small muted">Add the rooms first. Each room gets its own price per night.</div>`;
+  return `<div class="fld s4"><label>Price per night for each room</label><div class="rcost">${R.map((rm,i)=>{const t=rm.type==='Custom room type'?rm.customType:rm.type;
+    return `<div class="rcrow"><span class="rcname"><b>Room ${i+1}</b> <span class="small muted">${esc([t,rm.board].filter(Boolean).join(' · '))}</span></span>${B.nm(`bk.rooms.${i}.cost`,{t:'num',step:'0.01',ph:'Unknown'})}<span class="small muted rcsub" id="${ctx.id}-rcsub-${i}">${rcSub(s,i)}</span></div>`}).join('')}</div></div>`
+   +FL('Total supplier cost',`<div class="ctl ro b" id="${ctx.id}-rctotal">${rcTotal(s)}</div>`,{auto:true,span:2,err:(ctx.errs||{}).cost,hint:c.nights>0?'':'Enter check-in and check-out to count the nights.'})}
+// While a room price is being typed the form is not redrawn (to keep the cursor), so the room totals are updated in place.
+function rcLive(el,s){const pre=String(el.id||'').split('-bk_rooms_')[0];if(!pre)return;(s.bk.rooms||[]).forEach((_,i)=>{const x=document.getElementById(`${pre}-rcsub-${i}`);if(x)x.textContent=rcSub(s,i)});const t=document.getElementById(pre+'-rctotal');if(t)t.innerHTML=rcTotal(s)}
 /* ---- booking-stage fields ---- */
 /* ---- compact collapsed row ---- */
 function svcRowCells(s){const c=completeness(s),pr=s.pricing||{state:'Not submitted'};
@@ -1829,7 +1846,7 @@ function nsCtx(i,s,errs){return{id:'ns-'+s.id,b:(p,t)=>`nsb(${i},'${p}',this.val
 const RERENDER_T=['text'];
 function nsb(i,path,v,t){const s=ndSvc(i);if(path==='status'&&v==='Confirmed'&&!hasConf(s)){toast('Enter the supplier confirmation number before marking it Confirmed.','warn');render();return}const before=s.title;applyPath(s,path,v,t);ndDirty();
   const el=document.activeElement;const typing=el&&(el.tagName==='INPUT'&&el.type!=='checkbox'||el.tagName==='TEXTAREA')&&el.getAttribute('oninput');
-  if(typing){updSvcHead(i);return}render()}
+  if(typing){updSvcHead(i);if(/^bk\.rooms\.\d+\.cost$/.test(path))rcLive(el,s);return}render()}
 function nsAct(i,name,arg){svcAction(ndSvc(i),name,arg);ndDirty();render()}
 function nsSupReq(i){const s=ndSvc(i);openSupReq({draft:s.id,type:s.type})}
 function nsToggle(id){ND.open=ND.open===id?null:id;render();if(ND.open)setTimeout(()=>document.getElementById('svc-'+id)?.scrollIntoView({block:'nearest',behavior:'smooth'}),0)}
@@ -2066,10 +2083,10 @@ function setStage(rid,s){openAdvance(rid,s)}
 
 /* ---- details-side service mutations (logged) ---- */
 const MATERIAL=p=>/^bk\./.test(p)&&!/\.guests\./.test(p)||['cost','unit','unitCost','currency','supplierId','costZero','costMode'].includes(p);
-const FIELD_NAME=p=>/^booking\.plates\.\d+$/.test(p)?'plate no. (vehicle '+(+p.split('.')[2]+1)+')':({supplierId:'supplier',unitCost:'unit cost',unit:'cost basis',cost:'supplier cost',currency:'currency',costZero:'genuine zero cost',status:'booking status',deadline:'booking deadline','booking.confNo':'supplier confirmation no.',details:'description',title:'title'}[p]||p.replace(/^bk\.|^booking\./,'').replace(/\.(\d+)\./g,(m,n)=>` ${+n+1} `).replace(/([A-Z])/g,' $1').toLowerCase());
+const FIELD_NAME=p=>/^booking\.plates\.\d+$/.test(p)?'plate no. (vehicle '+(+p.split('.')[2]+1)+')':/^bk\.rooms\.\d+\.cost$/.test(p)?'room '+(+p.split('.')[2]+1)+' price per night':({supplierId:'supplier',unitCost:'unit cost',unit:'cost basis',cost:'supplier cost',currency:'currency',costZero:'genuine zero cost',status:'booking status',deadline:'booking deadline','booking.confNo':'supplier confirmation no.',details:'description',title:'title'}[p]||p.replace(/^bk\.|^booking\./,'').replace(/\.(\d+)\./g,(m,n)=>` ${+n+1} `).replace(/([A-Z])/g,' $1').toLowerCase());
 const showVal=(p,v)=>v==null||v===''?'—':/At$|Date$|checkIn|checkOut/.test(p)?fmtLocal(v):p==='bk.vehicleId'?vehName(v):p==='bk.hotelId'?(S.hotels.find(h=>h.id===v)?.name||v):p==='bk.airlineId'?(S.airlines.find(a=>a.id===v)?.name||v):p==='supplierId'?(supById(v)?.name||v):p==='deadline'?fmtDT(v):String(v);
 function dsb(rid,sid,path,v,t){const r=getReq(rid),s=svcOf(r,sid),costB=s.cost;
-  if(COST_PATHS.includes(path)&&costLocked(s)){toast(s.pricing.state==='Approved'?'The approved price is locked. Ask the pricing manager to change it.':'Locked while the pricing manager reviews this service.','warn');render();return}
+  if((COST_PATHS.includes(path)||/^bk\.rooms\.\d+\.cost$/.test(path))&&costLocked(s)){toast(s.pricing.state==='Approved'?'The approved price is locked. Ask the pricing manager to change it.':'Locked while the pricing manager reviews this service.','warn');render();return}
   if(path==='status'&&v==='Confirmed'&&!hasConf(s)){toast(`Enter the ${s.type==='flight'?'PNR or confirmation number':'supplier confirmation number'} before marking ${s.title} Confirmed.`,'warn');render();return}const res=applyPath(s,path,v,t);if(path==='supplierId')s.supplierName=supById(s.supplierId)?.name||'';
   if(JSON.stringify(res.old)===JSON.stringify(res.val)&&costB===s.cost){render();return}
   log(r,`${s.title}: ${FIELD_NAME(res.path)} ${showVal(res.path,res.old)} → ${showVal(res.path,res.val)}`,null,{type:/^booking\.|status|deadline/.test(res.path)?'Service':res.path==='supplierId'?'Supplier':/cost|unit/.test(res.path)?'Supplier':'Service',svc:s.id,field:res.path,old:res.old,new:res.val});
@@ -3911,7 +3928,7 @@ function prTimer(x){const p=prSla(x);if(p.done)return{cls:'done',big:dur(p.dur),
 function prTimerBox(r,s,x){const t=prTimer(x);return `<div class="pq-timer ${t.cls}" data-ptimer="${r.id}|${s.id}"><b>${t.big}</b><span>${t.small}</span></div>`}
 function prTimerPill(x){const p=prSla(x),t=prTimer(x);if(p.done)return '';return `<b>${t.cls==='late'?'Late by '+dur(p.delay):t.big+' left'}</b><span>answer ${p.ok?'due':'was due'} at ${prHM(x.deadline)}</span>`}
 function prSummary(s){return [svcDates(s),qtyText(s)].filter(Boolean).join(' · ')}
-function prBasis(s){return s.costMode==='unit'&&costKnown(s)?`${money(s.unitCost,s.currency)} × ${unitQtyText(s)}`:'total cost'}
+function prBasis(s){return s.costMode==='unit'&&costKnown(s)?(s.unit==='rooms'?roomRatesText(s):`${money(s.unitCost,s.currency)} × ${unitQtyText(s)}`):'total cost'}
 function mgrStats(id){const rs=prAllRounds().filter(o=>o.x.respondedAt&&o.x.respondedBy===id).sort((a,b)=>b.x.respondedAt-a.x.respondedAt),last=rs.slice(0,20);
   const avg=last.length?Math.round(last.reduce((a,o)=>a+(o.x.respondedAt-o.x.submittedAt),0)/last.length/M):null;
   const today=rs.filter(o=>o.x.respondedAt>=prDay0()),on=today.filter(o=>o.x.respondedAt<=o.x.deadline).length,tAvg=today.length?Math.round(today.reduce((a,o)=>a+(o.x.respondedAt-o.x.submittedAt),0)/today.length/M):null;
@@ -4122,7 +4139,7 @@ secDetails=function(m){return _secDetailsV9(m).replace('<div class="fld s4 notes
 
 /* room copy */
 const _svcActionV9=svcAction;
-svcAction=function(s,name,arg){if(name==='cpRoom'){const b=s.bk,i=+arg,r=b.rooms&&b.rooms[i];if(!r||b.rooms.length>=20)return;const c=JSON.parse(JSON.stringify(r));c.guests=[];b.rooms.splice(i+1,0,c);return}return _svcActionV9(s,name,arg)};
+svcAction=function(s,name,arg){if(name==='cpRoom'){const b=s.bk,i=+arg,r=b.rooms&&b.rooms[i];if(!r||b.rooms.length>=20)return;const c=JSON.parse(JSON.stringify(r));c.guests=[];b.rooms.splice(i+1,0,c);recalcCost(s);return}return _svcActionV9(s,name,arg)};
 const _roomCardV9=roomCard;
 roomCard=function(s,rm,i,ctx,B){return _roomCardV9(s,rm,i,ctx,B).replace(`<button type="button" class="btn sm ghost danger" onclick="${ctx.act('rmRoom',i)}"`,`<span class="flex"><button type="button" class="btn sm ghost" onclick="${ctx.act('cpRoom',i)}" aria-label="Copy room ${i+1}">Copy</button><button type="button" class="btn sm ghost danger" onclick="${ctx.act('rmRoom',i)}"`).replace(`aria-label="Remove room ${i+1}">Remove</button></div>`,`aria-label="Remove room ${i+1}">Remove</button></span></div>`)};
 
