@@ -1162,6 +1162,10 @@ const ename=id=>id==='system'?'System':(emp(id)?.name||'Unassigned');
 const getReq=id=>S.requests.find(r=>r.id===id);
 const pricers=cat=>(S.settings.pricingByCat[cat]||[]).filter(id=>emp(id));
 const canPriceCat=(u,cat)=>pricers(cat).includes(u.id);
+// An Admin approves prices in every category (the server allows it too); pricing managers only in their own.
+const canApprovePrice=(u,cat)=>!!(u&&(u.isAdmin||canPriceCat(u,cat)));
+// Who can be chosen when sending for pricing: the managers of the category, plus the Admin themselves.
+const sendPricers=cat=>{const L=pricers(cat).slice(),u=me();if(u&&u.isAdmin&&!L.includes(u.id))L.push(u.id);return L};
 const isPricer=u=>Object.keys(SVC_TYPES).some(c=>canPriceCat(u,c));
 const visibleReqs=()=>S.requests.filter(r=>canSee(r));
 const NCATS=[['all','All'],['unread','Unread'],['request','Requests'],['pricing','Pricing'],['sla','SLA'],['payment','Payments'],['supplier','Suppliers']];
@@ -1438,7 +1442,7 @@ function scopeText(u){let t=u.scope==='all'?'can view all requests':u.scope==='o
 /* ===================== Dashboard ===================== */
 
 function pricingPanel(r,s){
-  const u=me(),p=s.pricing,x=lastRound(s),st=p.state,c=s.currency,ap=st==='Approved',canP=canPriceCat(u,s.type);
+  const u=me(),p=s.pricing,x=lastRound(s),st=p.state,c=s.currency,ap=st==='Approved',canP=canApprovePrice(u,s.type);
   const prof=netSell(s)-s.cost;
   const sellHtml=ap?`<b>${money(s.sell,c)}</b>${s.taxAmt?' <span class="small muted">incl. 14% tax</span>':''}`:s.sell>0?`<s class="muted">${money(s.sell,c)}</s> <span class="small amber">not valid</span>`:s.draftSell?`<span class="small amber" title="Entered before the pricing approval workflow">Unapproved draft ${money(s.draftSell,c)}</span>`:'<span class="muted small">Pending approval</span>';
   const sendBtn=l=>`<button class="btn sm primary" onclick="openSend('${r.id}','${s.id}')">${l}</button>`;
@@ -1482,7 +1486,7 @@ function removeSvc(rid,sid){const r=getReq(rid),s=svcOf(r,sid);r.services=r.serv
 
 /* ===================== Pricing workflow ===================== */
 function sendPricing(rid,sid,managerId,note){const r=getReq(rid),s=svcOf(r,sid),e=pricingBlockers(s);if(e.length)return e;
-  if(!canPriceCat(emp(managerId)||{},s.type))return['Selected manager is not authorized for this category'];
+  if(!canApprovePrice(emp(managerId)||{},s.type))return['Selected manager is not authorized for this category'];
   const now=Date.now(),u=me(),kind=s.pricing.state==='Not submitted'?'initial':s.pricing.state==='Reapproval required'?'reapproval':'resubmit';
   const x={id:uid('pr'),kind,submittedAt:now,submittedBy:u.id,managerId,deadline:waddMs(now,S.settings.pricingSlaMinutes*M,managerId),cost:s.cost,currency:s.currency,note:note||''};
   s.pricing.rounds.push(x);s.pricing.state='Pending';s.pricing.managerId=managerId;
@@ -1491,7 +1495,7 @@ function sendPricing(rid,sid,managerId,note){const r=getReq(rid),s=svcOf(r,sid),
   notify(pricers(s.type).filter(i=>i!==managerId),`New pricing request in ${SVC_TYPES[s.type]} (assigned to ${ename(managerId)}): ${s.title} (${r.id})`,'pricing');
   return []}
 function openSend(rid,sid){const r=getReq(rid),s=svcOf(r,sid),b=pricingBlockers(s);if(b.length){toast(b[0],'warn');return}
-  const ps=pricers(s.type),def=defaultPricer(s.type);
+  const ps=sendPricers(s.type),def=defaultPricer(s.type)||ps[0];
   modal(`<h2>Send for Pricing Approval</h2><div class="small muted">${r.id} · ${esc(s.title)} · ${SVC_TYPES[s.type]}</div>
   <div class="kv small" style="margin:12px 0"><span>Supplier</span><span>${esc(supName(s))}</span><span>Supplier cost</span><b>${costTxt(s)}</b>${bkSummary(s)}</div>
   <label class="f">Pricing manager</label><select id="spm">${ps.map(id=>`<option value="${id}" ${id===def?'selected':''}>${esc(ename(id))} — ${pendingLoad(id)} pending</option>`).join('')}</select>
@@ -1508,7 +1512,7 @@ function answerClar(rid,sid){const r=getReq(rid),s=svcOf(r,sid),x=lastRound(s),a
   x.answer=a;x.answeredAt=Date.now();x.answeredBy=me().id;log(r,`Clarification answered: ${s.title} — “${a}”`);
   const mgr=canPriceCat(emp(x.managerId)||{},s.type)?x.managerId:defaultPricer(s.type);s.pricing.state='Clarification answered';
   const e=sendPricing(rid,sid,mgr,'Clarification answer: '+a);if(e.length){toast(e[0],'warn')}commit();if(!e.length)toast('Answer sent — new pricing SLA started')}
-function openReview(rid,sid){const r=getReq(rid),s=svcOf(r,sid),x=lastRound(s),u=me();if(!canPriceCat(u,s.type)){toast('You are not a pricing manager for this category','warn');return}
+function openReview(rid,sid){const r=getReq(rid),s=svcOf(r,sid),x=lastRound(s),u=me();if(!canApprovePrice(u,s.type)){toast('You are not a pricing manager for this category','warn');return}
   if(s.pricing.state!=='Pending'){toast('This service is not waiting for pricing','warn');return}
   const pre=x.kind==='revision'?x.proposedSell:(s.draftSell||(s.sell||''));
   modal(`<div class="flex between"><h2>Pricing review</h2><span data-psla="${rid}|${sid}">${prBadge(x)}</span></div>
@@ -1529,7 +1533,7 @@ function decide(rid,sid,dec){const sell=parseFloat($('#rvSell').value),com=$('#r
   if(dec!=='Approved'&&dec!=='Cancelled'&&!com){toast(dec==='Rejected'?'Add the reason for rejecting':'Write your question for Operations','warn');return}
   decidePricing(rid,sid,dec,sell,com);window.__rvTax=0;closeModal();commit();toast(dec==='Approved'?'Price approved — Operations notified':dec==='Cancelled'?'Approval request cancelled — Operations notified':dec==='Rejected'?'Pricing rejected — Operations notified':'Clarification requested — Operations notified')}
 function decidePricing(rid,sid,dec,sell,com){const r=getReq(rid),s=svcOf(r,sid),x=lastRound(s),u=me(),p=s.pricing,now=Date.now();
-  if(!canPriceCat(u,s.type)||p.state!=='Pending')return;
+  if(!canApprovePrice(u,s.type)||p.state!=='Pending')return;
   x.respondedAt=now;x.respondedBy=u.id;x.decision=dec;x.comment=com;const q=prSla(x);
   const slaTxt=`responded in ${dur(q.dur)} — ${q.ok?'within':'outside'} ${S.settings.pricingSlaMinutes}-min SLA${q.ok?'':` (delay ${dur(q.delay)})`}`;
   const who=`${u.name}${u.id!==x.managerId?` (on behalf of ${ename(x.managerId)})`:''}`;
@@ -1542,7 +1546,7 @@ function decidePricing(rid,sid,dec,sell,com){const r=getReq(rid),s=svcOf(r,sid),
     notify([x.submittedBy,r.assignee],`Pricing rejected: ${s.title} (${r.id}) — ${com}`,r.id)}
   else{p.state='Clarification';log(r,`Pricing clarification requested by ${who}: ${s.title} — “${com}”; ${slaTxt}`);
     notify([x.submittedBy,r.assignee],`Clarification requested on ${s.title} (${r.id}): ${com}`,r.id)}}
-function openRevise(rid,sid){const r=getReq(rid),s=svcOf(r,sid),u=me();if(!canPriceCat(u,s.type))return;
+function openRevise(rid,sid){const r=getReq(rid),s=svcOf(r,sid),u=me();if(!canApprovePrice(u,s.type))return;
   const ps=pricers(s.type),others=ps.filter(i=>i!==u.id),def=others[0]||u.id;
   modal(`<h2>Modify approved selling price</h2><p class="small muted">Changing an approved selling price triggers reapproval. Until it is approved again, the service can’t be quoted to the agency.</p>
   <div class="kv small"><span>Service</span><span>${esc(s.title)} (${r.id})</span><span>Supplier cost</span><span>${costTxt(s)}</span><span>Approved price</span><b>${money(s.sell,s.currency)}</b></div>
@@ -2091,9 +2095,12 @@ function setStage(rid,s){openAdvance(rid,s)}
 
 /* ---- details-side service mutations (logged) ---- */
 const MATERIAL=p=>/^bk\./.test(p)&&!/\.guests\./.test(p)||['cost','unit','unitCost','currency','supplierId','costZero','costMode'].includes(p);
-const FIELD_NAME=p=>/^booking\.plates\.\d+$/.test(p)?'plate no. (vehicle '+(+p.split('.')[2]+1)+')':/^bk\.rooms\.\d+\.cost$/.test(p)?'room '+(+p.split('.')[2]+1)+' price per night':({supplierId:'supplier',unitCost:'unit cost',unit:'cost basis',cost:'supplier cost',currency:'currency',costZero:'genuine zero cost',status:'booking status',deadline:'booking deadline','booking.confNo':'supplier confirmation no.',details:'description',title:'title'}[p]||p.replace(/^bk\.|^booking\./,'').replace(/\.(\d+)\./g,(m,n)=>` ${+n+1} `).replace(/([A-Z])/g,' $1').toLowerCase());
-const showVal=(p,v)=>v==null||v===''?'—':/At$|Date$|checkIn|checkOut/.test(p)?fmtLocal(v):p==='bk.vehicleId'?vehName(v):p==='bk.hotelId'?(S.hotels.find(h=>h.id===v)?.name||v):p==='bk.airlineId'?(S.airlines.find(a=>a.id===v)?.name||v):p==='supplierId'?(supById(v)?.name||v):p==='deadline'?fmtDT(v):String(v);
+const FIELD_NAME=p=>/^booking\.plates\.\d+$/.test(p)?'plate no. (vehicle '+(+p.split('.')[2]+1)+')':/^booking\.drivers\.\d+$/.test(p)?'driver (vehicle '+(+p.split('.')[2]+1)+')':/^bk\.rooms\.\d+\.cost$/.test(p)?'room '+(+p.split('.')[2]+1)+' price per night':({supplierId:'supplier',unitCost:'unit cost',unit:'cost basis',cost:'supplier cost',currency:'currency',costZero:'genuine zero cost',status:'booking status',deadline:'booking deadline','booking.confNo':'supplier confirmation no.',details:'description',title:'title'}[p]||p.replace(/^bk\.|^booking\./,'').replace(/\.(\d+)\./g,(m,n)=>` ${+n+1} `).replace(/([A-Z])/g,' $1').toLowerCase());
+const showVal=(p,v)=>v==null||v===''?'—':/At$|Date$|checkIn|checkOut/.test(p)?fmtLocal(v):p==='bk.vehicleId'?vehName(v):p==='bk.hotelId'?(S.hotels.find(h=>h.id===v)?.name||v):p==='bk.airlineId'?(S.airlines.find(a=>a.id===v)?.name||v):p==='supplierId'?(supById(v)?.name||v):/^booking\.drivers\.\d+$/.test(p)?(ename(v)||v):p==='deadline'?fmtDT(v):String(v);
 function dsb(rid,sid,path,v,t){const r=getReq(rid),s=svcOf(r,sid),costB=s.cost;
+  // One car and one driver per vehicle: the same plate or driver can't be set twice on the same service.
+  if(v&&/^booking\.(plates|drivers)\.\d+$/.test(path)){const [,k,i]=path.split('.'),L=(s.booking&&s.booking[k])||[],j=L.findIndex((x,n)=>n!==+i&&x&&String(x).toLowerCase()===String(v).toLowerCase());
+    if(j>=0){toast(`${k==='plates'?'This plate':'This driver'} is already set for vehicle ${j+1} of this service.`,'warn');render();return}}
   if((COST_PATHS.includes(path)||/^bk\.rooms\.\d+\.cost$/.test(path))&&costLocked(s)){toast(s.pricing.state==='Approved'?'The approved price is locked. Ask the pricing manager to change it.':'Locked while the pricing manager reviews this service.','warn');render();return}
   if(path==='status'&&v==='Confirmed'&&!hasConf(s)){toast(`Enter the ${s.type==='flight'?'PNR or confirmation number':'supplier confirmation number'} before marking ${s.title} Confirmed.`,'warn');render();return}const res=applyPath(s,path,v,t);if(path==='supplierId')s.supplierName=supById(s.supplierId)?.name||'';
   if(JSON.stringify(res.old)===JSON.stringify(res.val)&&costB===s.cost){render();return}
@@ -2139,7 +2146,7 @@ function dSvcCard(r,s,i){const v=dv(r),open=v.open===s.id,e=errsFor(r,s),ctx=dCt
     ${missingLine(s)}<div class="prbox">${pricingPanel(r,s)}</div></div>`}</div>`}
 function pricingLine(r,s){const st=s.pricing.state,x=lastRound(s),pr=pricingReady(s);
   if(st==='Not submitted'||st==='Rejected'||st==='Reapproval required')return pr.ok?`<span class="green b">Ready for pricing</span> <button class="btn sm primary" onclick="openSend('${r.id}','${s.id}')">Send for Pricing Approval</button>${st!=='Not submitted'?` <span class="badge b-${PR_COLOR[st]}">${st}</span>`:''}`:`<span class="muted">Not ready for pricing: ${esc(pr.why)}</span> <button class="linkbtn" onclick="showMissing('${r.id}','${s.id}')">Show</button>`;
-  if(st==='Pending')return `Pricing with <b>${esc(ename(x.managerId))}</b> <span data-psla="${r.id}|${s.id}">${prBadge(x)}</span>${canPriceCat(me(),s.type)?` <button class="btn sm primary" onclick="openReview('${r.id}','${s.id}')">Review</button>`:''}`;
+  if(st==='Pending')return `Pricing with <b>${esc(ename(x.managerId))}</b> <span data-psla="${r.id}|${s.id}">${prBadge(x)}</span>${canApprovePrice(me(),s.type)?` <button class="btn sm primary" onclick="openReview('${r.id}','${s.id}')">Review</button>`:''}`;
   if(st==='Clarification')return `<span class="amber b">Clarification requested:</span> “${esc(x.comment)}” <button class="btn sm" onclick="dvOpen('${r.id}','${s.id}')">Answer</button>`;
   if(st==='Approved')return `<span class="green b">Selling price approved: ${money(s.sell,s.currency)}${s.taxAmt?' incl. 14% tax':''}</span>${canSeeMargin(me(),s.type)?` · margin ${pct(netSell(s)-s.cost,netSell(s)).toFixed(2)}%`:''}`;return''}
 function dvOpen(rid,sid){const v=dv(getReq(rid));v.open=v.open===sid?null:sid;render();if(v.open)setTimeout(()=>document.getElementById('svc-'+sid)?.scrollIntoView({block:'start',behavior:'smooth'}),20)}
@@ -2289,9 +2296,9 @@ function wsQuotation(r){const d=qDraft(r),u=me(),list=r.services.filter(s=>s.sta
   </div></div>
   <aside class="wsside"><div class="card"><h3>Versions</h3>${r.quotations.length?[...r.quotations].reverse().map(q=>versionCard(r,q)).join(''):'<div class="small muted">No quotation generated yet.</div>'}</div></aside></div>`}
 function quoteRowAction(r,s){const st=s.pricing.state,u=me();if(['Not submitted','Rejected','Reapproval required'].includes(st)){const b=pricingBlockers(s);return b.length?`<button class="linkbtn" title="${esc(b.join(' · '))}" onclick="dv(getReq('${r.id}')).tab='new';showMissing('${r.id}','${s.id}')">Why not ready?</button>`:`<button class="btn sm primary" onclick="openSend('${r.id}','${s.id}')">Send for pricing</button>`}
-  if(st==='Pending'&&canPriceCat(u,s.type))return `<button class="btn sm primary" onclick="openReview('${r.id}','${s.id}')">Review</button>`;
+  if(st==='Pending'&&canApprovePrice(u,s.type))return `<button class="btn sm primary" onclick="openReview('${r.id}','${s.id}')">Review</button>`;
   if(st==='Clarification')return `<button class="btn sm" onclick="dv(getReq('${r.id}')).tab='new';dvOpen('${r.id}','${s.id}')">Answer</button>`;
-  if(st==='Approved'&&canPriceCat(u,s.type))return `<button class="btn sm ghost" onclick="openRevise('${r.id}','${s.id}')">Modify price</button>`;return''}
+  if(st==='Approved'&&canApprovePrice(u,s.type))return `<button class="btn sm ghost" onclick="openRevise('${r.id}','${s.id}')">Modify price</button>`;return''}
 function schedSummary(sc,cur,total){if(!sc.res.length)return '<div class="small muted">No schedule yet (optional before issuing).</div>';
   return `<table class="mini"><thead><tr><th>Installment</th><th>Due</th><th class="right">Amount</th></tr></thead><tbody>${sc.res.map(x=>`<tr><td>${esc(x.label||'—')}${x.mode==='percent'?` <span class="muted small">(${x.percent}%)</span>`:''}</td><td>${x.dueDate?fmtDay(x.dueDate)+(x.dueTime?' '+x.dueTime:''):'—'}</td><td class="right">${money(x.amount,cur)}</td></tr>`).join('')}</tbody></table>
    <div class="small ${sc.complete?'green':'amber'}">${sc.complete?'✓ Schedule matches the total':`Scheduled ${money(sc.sum,cur)} of ${money(total,cur)}${sc.unalloc>0?` · unallocated ${money(sc.unalloc,cur)}`:''}`}${sc.errors.length?' · '+esc(sc.errors[0]):''}</div>`}
@@ -3622,7 +3629,7 @@ function renderPricing(){const u=me(),cats=Object.keys(SVC_TYPES).filter(c=>canP
    <table><thead><tr><th>Request</th><th>Service</th><th>Supplier</th><th class="right">Supplier cost</th><th>Submitted</th><th>Assigned manager</th><th>SLA deadline</th><th>SLA</th><th></th></tr></thead><tbody>
    ${pend.map(({r,s,x})=>`<tr><td><a href="#${r.id.toLowerCase()}"><b>${r.id}</b></a><div class="small muted">${esc(r.customer.agency)}</div></td><td><span class="chip t-${s.type}">${SVC_SHORT[s.type]}</span> ${esc(s.title)}${x.kind!=='initial'?`<div class="small amber">${x.kind}${x.kind==='revision'?`: ${money(x.prevSell,s.currency)} → ${money(x.proposedSell,s.currency)}`:''}</div>`:''}</td><td>${esc(supName(s))}</td><td class="right b">${money(s.cost,s.currency)}</td>
      <td class="nowrap">${fmtDT(x.submittedAt)}<div class="small muted">by ${esc(ename(x.submittedBy))}</div></td><td><span class="flex">${avatar(x.managerId)}${esc(ename(x.managerId))}</span></td><td class="nowrap">${fmtDT(x.deadline)}</td><td data-psla="${r.id}|${s.id}">${prBadge(x)}</td>
-     <td>${canPriceCat(u,s.type)?`<button class="btn sm primary" onclick="openReview('${r.id}','${s.id}')">Review</button>`:`<a class="small" href="#${r.id.toLowerCase()}">View</a>`}</td></tr>`).join('')||'<tr><td colspan="9"><div class="empty">No pricing requests waiting. 🎉</div></td></tr>'}
+     <td>${canApprovePrice(u,s.type)?`<button class="btn sm primary" onclick="openReview('${r.id}','${s.id}')">Review</button>`:`<a class="small" href="#${r.id.toLowerCase()}">View</a>`}</td></tr>`).join('')||'<tr><td colspan="9"><div class="empty">No pricing requests waiting. 🎉</div></td></tr>'}
    </tbody></table></div>
   <div class="card" style="margin-top:16px"><h3>Recent pricing decisions</h3>${done.length?roundsTable(done.slice().reverse(),true):'<div class="empty">No decisions yet.</div>'}</div>`;
 }
@@ -3976,7 +3983,7 @@ function renderPricing(){const u=me(),cats=Object.keys(SVC_TYPES).filter(c=>canP
 }
 function pqList(){const el=$('#pqList');if(!el){render();return}const a=document.activeElement,pos=a&&a.id==='pqQ'?a.selectionStart:null;render();const n=$('#pqQ');if(n&&pos!=null){n.focus();n.setSelectionRange(pos,pos)}}
 function pqRowsHtml(list,u){if(!list.length)return `<div class="empty">${PQ.q?'No requests match your search.':PQ.tab==='me'?'Nothing is waiting for you right now.':PQ.tab==='ops'?'No questions waiting for Operations.':PQ.tab==='done'?'No decisions yet today.':'No pricing requests waiting.'}</div>`;
-  return list.map(({r,s,x})=>{const k=prKind(s,x),c=s.currency,canP=canPriceCat(u,s.type);
+  return list.map(({r,s,x})=>{const k=prKind(s,x),c=s.currency,canP=canApprovePrice(u,s.type);
     let left,meta,btn;
     if(PQ.tab==='done'){const d=x.decision;left=`<div class="pq-timer ${d==='Approved'?'ok':d==='Rejected'?'late':'soon'}"><b>${prHM(x.respondedAt)}</b><span>${dur(x.respondedAt-x.submittedAt)}</span></div>`;
       meta=`${esc(r.customer.agency)} · ${r.id} · decided by ${esc(ename(x.respondedBy))}${x.comment?` · “${esc(x.comment)}”`:''}`;
@@ -3998,12 +4005,12 @@ function pqRecent(u,pricer){const L=prAllRounds().filter(o=>o.x.respondedAt&&(pr
 /* ---------------- Review & decide page ---------------- */
 let PRV_FROM='pricing';
 function prvHash(rid,sid){return 'prv-'+rid+'~'+sid}
-function openReview(rid,sid){const r=getReq(rid),s=r&&svcOf(r,sid),u=me();if(!s)return;if(!canPriceCat(u,s.type)){toast('You are not a pricing manager for this category','warn');return}
+function openReview(rid,sid){const r=getReq(rid),s=r&&svcOf(r,sid),u=me();if(!s)return;if(!canApprovePrice(u,s.type)){toast('You are not a pricing manager for this category','warn');return}
   if(s.pricing.state!=='Pending'){toast('This service is not waiting for pricing','warn');return}
   const cur=location.hash.slice(1);if(!cur.startsWith('prv-'))PRV_FROM=cur||'dashboard';closeModal();history.pushState(null,'','#'+prvHash(rid,sid));route();window.scrollTo(0,0)}
 function renderPriceReview(h){const [rid,sid]=h.slice(4).split('~'),r=getReq((rid||'').toUpperCase()),s=r&&svcOf(r,sid),u=me();
   if(!r||!s||!canSee(r,u)){$('#view').innerHTML=`<a class="pq-back" onclick="go('pricing')">← Back to Pricing Approvals</a><div class="card empty" style="margin-top:14px">This pricing request was not found.</div>`;return}
-  const x=lastRound(s),c=s.currency,canP=canPriceCat(u,s.type),open=s.pricing.state==='Pending'&&x&&!x.respondedAt,R=s.pricing.rounds;
+  const x=lastRound(s),c=s.currency,canP=canApprovePrice(u,s.type),open=s.pricing.state==='Pending'&&x&&!x.respondedAt,R=s.pricing.rounds;
   const pre=x&&x.kind==='revision'?x.proposedSell:(s.sellNet!=null&&s.sellNet>0?s.sellNet:(s.draftSell||''));
   const hist=[];R.forEach((y,i)=>{hist.push({at:y.submittedAt,c:'blue',t:`Sent to ${ename(y.managerId)} for pricing · cost ${money(y.cost,y.currency)}${y.kind==='revision'?` · price change ${money(y.prevSell,y.currency)} → ${money(y.proposedSell,y.currency)}`:''}`,n:y.note&&!/^Clarification answer:/.test(y.note)?y.note:'',by:y.submittedBy});
     if(y.answer)hist.push({at:y.answeredAt,c:'blue',t:`Answer: “${y.answer}”`,by:y.answeredBy});
@@ -4060,7 +4067,7 @@ function prStepper(r,s){const st=s.pricing.state,x=lastRound(s),hasCost=costKnow
   return `<ol class="pq-steps">${['Supplier cost','With manager','Price approved','In quotation'].map((l,i)=>{const n=i+1,cls=n<step||(n===step&&n>=3)?'done':n===step?'now':'';return `<li class="${cls}"><b>${n} · ${l}</b><span>${esc(sub[i])}</span></li>`}).join('')}</ol>`}
 const _pricingPanelV8=pricingPanel;
 pricingPanel=function(r,s){let h=_pricingPanelV8(r,s);const st=s.pricing.state,x=lastRound(s);
-  if(st==='Pending'&&x&&!x.respondedAt&&!canPriceCat(me(),s.type)){const last=x.remindedAt||0,ok=Date.now()-last>5*M;
+  if(st==='Pending'&&x&&!x.respondedAt&&!canApprovePrice(me(),s.type)){const last=x.remindedAt||0,ok=Date.now()-last>5*M;
     h=h.replace(/(SLA deadline [^<]*\.)/,`$1 <button class="btn sm" ${ok?'':'disabled title="You can remind again 5 minutes after the last reminder"'} onclick="remindPricer('${r.id}','${s.id}')">Remind ${esc(ename(x.managerId).split(' ')[0])}</button>`)}
   if(st==='Clarification')h=h.replace('Answer & resubmit',`Send answer to ${esc(ename(x.respondedBy).split(' ')[0])}`).replace('placeholder="Answer the pricing manager…"','placeholder="Answer the pricing manager… The 20-minute timer starts again when you send it."');
   return h.replace('<div class="prc">',`<div class="prc">${prStepper(r,s)}`)};
@@ -4068,7 +4075,7 @@ function remindPricer(rid,sid){const r=getReq(rid),s=svcOf(r,sid),x=lastRound(s)
   x.remindedAt=Date.now();notify([x.managerId],`Reminder from ${me().name}: pricing for ${s.title} (${r.id}) is waiting for you — ${prSla(x).ok?Math.ceil(prSla(x).rem/M)+' min left':'late by '+dur(prSla(x).delay)}.`,'pricing');
   log(r,`Pricing reminder sent to ${ename(x.managerId)}: ${s.title}`,null,{svc:s.id});commit();toast(`Reminder sent to ${ename(x.managerId)} (in-app notification)`)}
 function openSend(rid,sid){const r=getReq(rid),s=svcOf(r,sid),b=pricingBlockers(s);if(b.length){toast(b[0],'warn');return}
-  const ps=pricers(s.type),def=defaultPricer(s.type);
+  const ps=sendPricers(s.type),def=defaultPricer(s.type)||ps[0];
   modal(`<h2>Send for pricing</h2><div class="small muted">${r.id} · ${esc(s.title)} · ${SVC_TYPES[s.type]}</div>
   <div class="pq-ok"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>All required details are filled</div>
   <div class="kv small" style="margin:10px 0"><span>Supplier</span><span>${esc(supName(s))}</span><span>Supplier cost</span><b>${costTxt(s)}</b>${s.costMode==='unit'&&costKnown(s)?`<span>Cost basis</span><span>${esc(prBasis(s))}</span>`:''}</div>
@@ -4094,7 +4101,7 @@ versionCard=function(r,q){const h=_versionCardA(r,q);if(canAnswerQuote(r))return
   const cut=h.replace(/<button[^>]*onclick="custResp\([^"]*"[^>]*>[\s\S]*?<\/button>/g,'');return cut===h?h:cut.replace(/(<div class="flex wrap" style="margin-top:6px">)/,`$1<div class="small muted" style="width:100%">${ANSWER_DENY}</div>`)};
 /* Send all eligible: the employee chooses the pricing manager for each service (the same manager may take several). */
 sendAll=function(rid){const r=getReq(rid),ok=[],skip=[];
-  r.services.forEach(s=>{if(s.status==='Cancelled'||!['Not submitted','Rejected','Reapproval required'].includes(s.pricing.state))return;const b=pricingBlockers(s);if(b.length)skip.push(b[0]);else if(!pricers(s.type).length)skip.push(`${s.title}: No pricing manager for ${SVC_TYPES[s.type]}. An Admin can add one in Admin & Permissions.`);else ok.push(s)});
+  r.services.forEach(s=>{if(s.status==='Cancelled'||!['Not submitted','Rejected','Reapproval required'].includes(s.pricing.state))return;const b=pricingBlockers(s);if(b.length)skip.push(b[0]);else if(!sendPricers(s.type).length)skip.push(`${s.title}: No pricing manager for ${SVC_TYPES[s.type]}. An Admin can add one in Admin & Permissions.`);else ok.push(s)});
   const waiting=r.services.filter(s=>s.status!=='Cancelled'&&['Pending','Clarification'].includes(s.pricing.state)).length;
   const skipH=skip.length?`<p class="b" style="margin-top:12px">Not ready to send:</p><ul class="small">${skip.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'';
   const waitH=waiting?`<p class="small muted">${waiting} service(s) already waiting for pricing or clarification.</p>`:'';
@@ -4102,7 +4109,7 @@ sendAll=function(rid){const r=getReq(rid),ok=[],skip=[];
   modal(`<h2>Send for pricing</h2><div class="small muted">${r.id} · choose the pricing manager for each service. One manager can take several services.</div>
    <div class="sa-list">${ok.map(s=>{const def=defaultPricer(s.type);return `<div class="sa-row"><label class="flex small" style="gap:6px"><input type="checkbox" class="sa-on" data-sid="${s.id}" checked style="width:auto"></label>
      <div class="sa-svc"><span class="chip t-${s.type}">${SVC_SHORT[s.type]}</span> <b>${esc(s.title)}</b><div class="small muted">Supplier cost ${esc(costTxt(s))}</div></div>
-     <select class="ctl" id="sa-${s.id}" aria-label="Pricing manager for ${esc(s.title)}">${pricers(s.type).map(id=>`<option value="${id}" ${id===def?'selected':''}>${esc(ename(id))} · ${pendingLoad(id)} in queue</option>`).join('')}</select></div>`}).join('')}</div>
+     <select class="ctl" id="sa-${s.id}" aria-label="Pricing manager for ${esc(s.title)}">${sendPricers(s.type).map(id=>`<option value="${id}" ${id===def?'selected':''}>${esc(ename(id))} · ${pendingLoad(id)} in queue</option>`).join('')}</select></div>`}).join('')}</div>
    ${skipH}${waitH}
    <div class="flex" style="justify-content:flex-end;margin-top:12px"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" onclick="doSendAll('${rid}')">Send for approval</button></div>`,'640px')};
 function doSendAll(rid){const r=getReq(rid),sent=[],err=[];

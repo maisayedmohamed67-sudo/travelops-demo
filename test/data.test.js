@@ -111,7 +111,24 @@ test('requests outside a person’s view can’t be changed, and history can’t
   await no(put('e2', 'requests', 'RQ-1', () => null));
   await no(put('e5', 'requests', 'RQ-1', r => { r.subject = 'x'; return r; }));
   await no(put('e5', 'requests', 'RQ-9', () => ({ ...REQ, id: 'RQ-9' })));
-  await no(put('d1', 'requests', 'RQ-1', r => { r.subject = 'x'; return r; }));
+  await no(put('d1', 'requests', 'RQ-9', () => ({ ...REQ, id: 'RQ-9' })));
+});
+
+test('a driver who changes car changes only their own plate; the rest of the request stays as stored', async () => {
+  const { put, get } = await boot();
+  await put('d1', 'requests', 'RQ-1', r => {
+    r.subject = 'x'; r.services[0].cost = 1;
+    Object.assign(r.services.find(s => s.id === 's3'), { carNote: 'Vehicle 1: Hiace', booking: { drivers: ['d1'], plates: ['B 2'] } });
+    r.activity.push({ id: 'a9', by: 'd1', text: 'Driver changed car' }, { id: 'a10', by: 'e1', text: 'not theirs' });
+    return r;
+  });
+  const r = (await get('e1', 'requests', 'RQ-1')).body, s3 = r.services.find(s => s.id === 's3');
+  assert.deepEqual(s3.booking.plates, ['B 2']);
+  assert.equal(s3.booking.plate, 'B 2');
+  assert.equal(s3.carNote, 'Vehicle 1: Hiace');
+  assert.equal(r.subject, undefined);
+  assert.equal(r.services[0].cost, 90);
+  assert.deepEqual(r.activity.map(a => a.id), ['a1', 'a9']);
 });
 
 test('the customer’s answer is recorded by the responsible employee, a leader or manager, or an Admin', async () => {

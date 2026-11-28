@@ -3557,3 +3557,6 @@ It will be linked to this service. = هيترابط بالخدمة دي.
 Add hotel = إضافة فندق
 # hotels in the directory · not in the list? add it = # فندق في الدليل · مش موجود؟ ضيفه
 Adds new customers, hotels, airlines & suppliers = يضيف عملاء وفنادق وشركات طيران وموردين جداد
+## Cars and drivers
+This plate is already set for vehicle # of this service. = اللوحة دي متحددة بالفعل للعربية # في نفس الخدمة.
+This driver is already set for vehicle # of this service. = السواق ده متحدد بالفعل للعربية # في نفس الخدمة.
