@@ -3548,3 +3548,4 @@ not sent yet = لم تُرسل بعد
 rejected, send again = مرفوضة، ابعتها تاني
 cost changed, send again = التكلفة اتغيّرت، ابعتها تاني
 Send for pricing… = إرسال للتسعير…
+Only the employee who took the request, a team leader or manager, or an Admin records the customer’s answer. = تسجيل رد العميل للموظف اللي استلم الطلب، أو قائد الفريق أو المدير، أو الأدمن.

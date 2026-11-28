@@ -4078,6 +4078,14 @@ const _renderDetailsU=renderDetails;
 renderDetails=function(id){_renderDetailsU(id);const r=getReq(id),h=document.querySelector('#view .rqhead');if(!r||!h||!canSee(r))return;const L=unsentSvcs(r);if(!L.length)return;const u=me();
   h.insertAdjacentHTML('afterend',`<div class="warnbox unsent"><div class="flex between wrap" style="gap:8px"><b>⚠ ${L.length} service(s) not sent for pricing</b>${(isOps(u)||u.isAdmin)&&!finRO(u)?`<button class="btn sm primary" onclick="sendAll('${r.id}')">Send for pricing…</button>`:''}</div>
    <ul class="small" style="margin:6px 0 0">${L.map(s=>`<li><span class="chip t-${s.type}">${SVC_SHORT[s.type]}</span> <b>${esc(s.title)}</b> — <span>${UNSENT_TXT[s.pricing.state]}</span></li>`).join('')}</ul></div>`)};
+/* The customer's answer to a quotation (accepted, changes, rejected) is recorded by the employee who took the request,
+   a team leader or operations manager, or an Admin. The server checks the same rule (lib/rules.js). */
+function canAnswerQuote(r,u=me()){return !!(u&&(u.isAdmin||(r&&r.assignee===u.id)||['leader','manager'].includes(u.roles&&u.roles.ops)))}
+const ANSWER_DENY='Only the employee who took the request, a team leader or manager, or an Admin records the customer’s answer.';
+['custResp','doCustResp','doAccept','acceptQuote','quoteChanges'].forEach(n=>{const o=window[n];if(typeof o!=='function')return;window[n]=function(rid){if(!canAnswerQuote(getReq(rid))){closeModal();toast(ANSWER_DENY,'warn');return}return o.apply(this,arguments)}});
+const _versionCardA=versionCard;
+versionCard=function(r,q){const h=_versionCardA(r,q);if(canAnswerQuote(r))return h;
+  const cut=h.replace(/<button[^>]*onclick="custResp\([^"]*"[^>]*>[\s\S]*?<\/button>/g,'');return cut===h?h:cut.replace(/(<div class="flex wrap" style="margin-top:6px">)/,`$1<div class="small muted" style="width:100%">${ANSWER_DENY}</div>`)};
 /* Send all eligible: the employee chooses the pricing manager for each service (the same manager may take several). */
 sendAll=function(rid){const r=getReq(rid),ok=[],skip=[];
   r.services.forEach(s=>{if(s.status==='Cancelled'||!['Not submitted','Rejected','Reapproval required'].includes(s.pricing.state))return;const b=pricingBlockers(s);if(b.length)skip.push(b[0]);else if(!pricers(s.type).length)skip.push(`${s.title}: No pricing manager for ${SVC_TYPES[s.type]}. An Admin can add one in Admin & Permissions.`);else ok.push(s)});

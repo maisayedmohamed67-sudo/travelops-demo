@@ -114,6 +114,19 @@ test('requests outside a person’s view can’t be changed, and history can’t
   await no(put('d1', 'requests', 'RQ-1', r => { r.subject = 'x'; return r; }));
 });
 
+test('the customer’s answer is recorded by the responsible employee, a leader or manager, or an Admin', async () => {
+  const { put, no } = await boot();
+  await put('e2', 'requests', 'RQ-1', r => { r.quotations = [{ id: 'Q1', status: 'sent' }, { id: 'Q2', status: 'sent' }]; return r; });
+  const answer = (id, status) => r => { r.quotations.find(q => q.id === id).status = status; return r; };
+  await no(put('e3', 'requests', 'RQ-1', answer('Q1', 'accepted')));
+  await no(put('e3', 'requests', 'RQ-1', answer('Q1', 'declined')));
+  await put('e3', 'requests', 'RQ-1', r => { r.notes.push({ id: 'n3' }); return r; });
+  await put('e2', 'requests', 'RQ-1', answer('Q1', 'changes requested'));
+  await put('e1', 'employees', 'e3', e => ({ ...e, roles: { ...e.roles, ops: 'leader' } }));
+  await put('e3', 'requests', 'RQ-1', answer('Q2', 'accepted'));
+  await put('e1', 'requests', 'RQ-1', answer('Q2', 'declined'));
+});
+
 test('payments are verified by Accounting only, in their own name', async () => {
   const { put, no } = await boot();
   const verify = by => t => ({ ...t, status: 'Verified', verifiedBy: by });
