@@ -1846,6 +1846,8 @@ function nsCtx(i,s,errs){return{id:'ns-'+s.id,b:(p,t)=>`nsb(${i},'${p}',this.val
 const RERENDER_T=['text'];
 function nsb(i,path,v,t){const s=ndSvc(i);if(path==='status'&&v==='Confirmed'&&!hasConf(s)){toast('Enter the supplier confirmation number before marking it Confirmed.','warn');render();return}const before=s.title;applyPath(s,path,v,t);ndDirty();
   const el=document.activeElement;const typing=el&&(el.tagName==='INPUT'&&el.type!=='checkbox'||el.tagName==='TEXTAREA')&&el.getAttribute('oninput');
+  // The number of children adds or removes the child-age fields, so the form is redrawn at once and the cursor put back.
+  if(typing&&/^bk\.rooms\.\d+\.children$/.test(path)){const id=el.id;render();const n=id&&document.getElementById(id);if(n){const x=n.value;n.focus();n.value='';n.value=x}return}
   if(typing){updSvcHead(i);if(/^bk\.rooms\.\d+\.cost$/.test(path))rcLive(el,s);return}render()}
 function nsAct(i,name,arg){svcAction(ndSvc(i),name,arg);ndDirty();render()}
 function nsSupReq(i){const s=ndSvc(i);openSupReq({draft:s.id,type:s.type})}
