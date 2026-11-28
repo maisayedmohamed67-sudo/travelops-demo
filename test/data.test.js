@@ -127,6 +127,24 @@ test('the customer’s answer is recorded by the responsible employee, a leader 
   await put('e1', 'requests', 'RQ-1', answer('Q2', 'declined'));
 });
 
+test('Operations add new hotels and suppliers themselves; changing them stays with the catalogue manager', async () => {
+  const { put, no } = await boot();
+  await put('e3', 'hotels', 'h1', () => ({ id: 'h1', name: 'Nile View Hotel', city: 'Cairo', status: 'Active', createdBy: 'e3' }));
+  await no(put('e3', 'hotels', 'h1', h => ({ ...h, name: 'Renamed' })));
+  await put('e3', 'airlines', 'al1', () => ({ id: 'al1', name: 'Sky', code: 'SK', status: 'Active', createdBy: 'e3' }));
+  await no(put('e3', 'airlines', 'al1', a => ({ ...a, code: 'XX' })));
+  await no(put('e3', 'airlines', 'al2', () => ({ id: 'al2', name: 'Other', status: 'Active', createdBy: 'e1' })));
+  const sup = (id, name, o) => () => ({ id, name, categories: ['other'], contact: {}, partnership: 'Ad-hoc', active: true, createdBy: 'e3', history: [], ...o });
+  await no(put('e3', 'suppliers', 's1', sup('s1', 'Felucca Rides', { partnership: 'Contracted' })));
+  await no(put('e3', 'suppliers', 's1', sup('s1', 'Felucca Rides', { createdBy: 'e1' })));
+  await no(put('e6', 'suppliers', 's1', sup('s1', 'Felucca Rides', { createdBy: 'e6' })));
+  await put('e3', 'suppliers', 's1', sup('s1', 'Felucca Rides'));
+  await no(put('e3', 'suppliers', 's2', sup('s2', 'Felucca Rides Co.')));
+  await put('e3', 'suppliers', 'sH', sup('sH', 'Nile View Hotel', { categories: ['hotel'], partnership: 'Direct hotel' }));
+  await no(put('e3', 'suppliers', 's1', s => ({ ...s, partnership: 'Contracted' })));
+  await no(put('e3', 'suppliers', 's1', s => ({ ...s, active: false })));
+});
+
 test('payments are verified by Accounting only, in their own name', async () => {
   const { put, no } = await boot();
   const verify = by => t => ({ ...t, status: 'Verified', verifiedBy: by });

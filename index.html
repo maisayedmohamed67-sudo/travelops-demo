@@ -1021,6 +1021,8 @@ const conv=(a,f,t)=>(+a||0)*fxv(f)/fxv(t);
 const pct=(p,s)=>s?(p/s*100):0;
 const normName=n=>String(n||'').toLowerCase().replace(/&/g,' and ').replace(/\([^)]*\)/g,' ').replace(/\b(co|company|llc|ltd|limited|inc|services?|group|the)\b/g,' ').replace(/[^\p{L}\p{N}]/gu,'');
 const isOps=e=>e.active!==false&&(e.dept?e.dept==='Operations':!/Accountant|Pricing/.test(e.role));
+// Every Operations employee adds new customers (the most common need when a request arrives); others need the permission.
+const canAddCust=(u=me())=>!!(u&&(u.isAdmin||u.canAddCustomers||isOps(u)));
 const svcOf=(r,sid)=>r.services.find(x=>x.id===sid);
 const supById=id=>S.suppliers.find(x=>x.id===id);
 const supName=s=>supById(s.supplierId)?.name||s.supplierName||'';
@@ -1559,14 +1561,16 @@ function doRevise(rid,sid){const r=getReq(rid),s=svcOf(r,sid),u=me(),v=parseFloa
 /* ===================== Hotels & airlines directory (separate from suppliers) ===================== */
 let CATCTX=null;
 function dtAdd(kind,rid,sid,q){openCatalog(kind,q,{rid,sid})}
-function openCatalog(kind,q,ctx){CATCTX={kind,ctx};const can=me().canManageCatalog,H=kind==='hotel';
+// Operations employees add hotels and airlines directly (no waiting for a manager); editing stays with the catalogue manager.
+const canAddCatalog=(kind,u=me())=>!!(u&&(u.isAdmin||u.canManageCatalog||isOps(u)));
+function openCatalog(kind,q,ctx){CATCTX={kind,ctx};const can=canAddCatalog(kind),H=kind==='hotel';
   modal(`<h2>${can?'Add new':'Request new'} ${kind}</h2>
   <p class="small muted">${can?'Your role can add '+kind+'s directly.':`Your role can’t add ${kind}s directly. This sends a request to an Admin. You can use it in this request meanwhile; it’s marked “pending approval”.`}
   ${H?' A hotel is the property. Choose who you book it through in the Supplier field (adding a hotel never creates a supplier).':' The airline is the carrier. The booking supplier (e.g. a ticketing consolidator) is chosen separately.'}</p><div id="caErr"></div>
   <div class="fgrid">${H?fld('Hotel name',`<input class="ctl" id="caName" value="${esc(q||'')}">`,{req:true,span:2,id:'caName'})+fld('City',`<input class="ctl" id="caCity">`,{req:true,id:'caCity'})+fld('Country',`<input class="ctl" id="caCountry" placeholder="e.g. Egypt">`,{id:'caCountry'})+fld('Stars',`<select class="ctl" id="caStars"><option value="">—</option>${[1,2,3,4,5].map(n=>`<option>${n}</option>`).join('')}</select>`,{id:'caStars'})
     :fld('Airline name',`<input class="ctl" id="caName" value="${esc(q||'')}">`,{req:true,span:2,id:'caName'})+fld('IATA code',`<input class="ctl" id="caCode" maxlength="2" placeholder="e.g. MS" style="text-transform:uppercase">`,{id:'caCode'})}</div>
   <div class="flex" style="justify-content:flex-end;margin-top:14px"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" onclick="saveCatalog()">${can?'Add '+kind:'Submit request'}</button></div>`,'560px');refocus('caName')}
-function saveCatalog(){const {kind,ctx}=CATCTX,H=kind==='hotel',u=me(),can=u.canManageCatalog,name=$('#caName').value.trim().replace(/\s+/g,' ');const e=[];
+function saveCatalog(){const {kind,ctx}=CATCTX,H=kind==='hotel',u=me(),can=canAddCatalog(kind,u),name=$('#caName').value.trim().replace(/\s+/g,' ');const e=[];
   const city=H?$('#caCity').value.trim():'',code=H?'':$('#caCode').value.trim().toUpperCase();
   if(!name)e.push(`Enter the ${kind} name.`);if(H&&!city)e.push('Enter the city.');if(!H&&code&&!/^[A-Z0-9]{2}$/.test(code))e.push('IATA code must be 2 letters/digits.');
   const list=H?S.hotels:S.airlines;const dup=list.find(x=>x.status!=='Rejected'&&(normName(x.name)===normName(name)&&(!H||String(x.city).toLowerCase()===city.toLowerCase())||(!H&&code&&x.code===code)));
@@ -1749,13 +1753,13 @@ function svcFields(s,ctx){const b=s.bk,B=SB(s,ctx),E=k=>B.err('bk.'+k);let h='';
       +FL('Date & time',B.dt('bk.at'),{req:true,span:2,id:B.id('bk.at'),err:E('at')})+FL('Flight no.',B.tx('bk.flightNo',{ph:'e.g. MS 986'}),{id:B.id('bk.flightNo')});break;
   case 'hotel':{const n=hotelNights(b);
     h=FL('Destination',combo(B.id('bk.destination'),destItems(b.destination),b.destination||'',ctx.b('bk.destination','text'),{ph:'Search city or destination…',search:'Search destination (city)',err:E('destination'),add:{label:'+ Add new destination',h:`addDestination(this.value);${ctx.b('bk.destination','text')}`}}),{req:true,span:2,id:B.id('bk.destination'),err:E('destination')})
-    +FL('Hotel',combo(B.id('bk.hotelId'),hotelItemsIn(b.hotelId,b.destination),b.hotelId,ctx.b('bk.hotelId','text'),{ph:b.destination?`Search hotels in ${b.destination}…`:'Choose the destination first, or search all hotels…',search:b.destination?`Hotels in ${b.destination}`:'Search hotel, partial name, city or country',err:E('hotelId'),add:ctx.add?{label:me().canManageCatalog?'+ Add new hotel':'+ Request new hotel',h:ctx.add('hotel')}:null}),{req:true,span:2,id:B.id('bk.hotelId'),err:E('hotelId'),hint:`Demo directory · ${S.hotels.filter(x=>x.status!=='Rejected').length} hotels · not a live worldwide search`})
+    +FL('Hotel',combo(B.id('bk.hotelId'),hotelItemsIn(b.hotelId,b.destination),b.hotelId,ctx.b('bk.hotelId','text'),{ph:b.destination?`Search hotels in ${b.destination}…`:'Choose the destination first, or search all hotels…',search:b.destination?`Hotels in ${b.destination}`:'Search hotel, partial name, city or country',err:E('hotelId'),add:ctx.add?{label:canAddCatalog('hotel')?'+ Add new hotel':'+ Request new hotel',h:ctx.add('hotel')}:null}),{req:true,span:2,id:B.id('bk.hotelId'),err:E('hotelId'),hint:`${S.hotels.filter(x=>x.status!=='Rejected').length} hotels in the directory · not in the list? add it`})
       +FL('Check-in',B.date('bk.checkIn',{min:todayStr()}),{req:true,id:B.id('bk.checkIn'),err:E('checkIn')})+FL('Check-out',B.date('bk.checkOut',{min:b.checkIn?addDays(dOnly(b.checkIn),1):''}),{req:true,id:B.id('bk.checkOut'),err:E('checkOut')})
       +FL('Nights',`<div class="ctl ro">${n>0?n:'—'}</div>`,{auto:true})
       +FL('Rooms',`<div class="stepper"><button type="button" class="btn sm" aria-label="Remove a room" onclick="${ctx.act('rooms',Math.max(0,(b.rooms||[]).length-1))}">−</button><b>${(b.rooms||[]).length}</b><button type="button" class="btn sm" aria-label="Add a room" onclick="${ctx.act('rooms',(b.rooms||[]).length+1)}">+</button></div>`,{req:true,err:E('rooms')})
       +`<div class="fld s4 rooms">${(b.rooms||[]).map((rm,i)=>roomCard(s,rm,i,ctx,B)).join('')||'<div class="small muted">Add the number of rooms. Each room gets its own type, board and guests.</div>'}</div>`;break}
   case 'flight':{const multi=b.tripType==='Multi-City';
-    h=FL('Trip type',B.seg('bk.tripType',TRIP_TYPES),{req:true,span:2,err:E('tripType')})+FL('Airline',combo(B.id('bk.airlineId'),airlineItems(b.airlineId),b.airlineId,ctx.b('bk.airlineId','text'),{ph:'Any / search airline or code…',search:'Search airline name or IATA code',add:ctx.add?{label:me().canManageCatalog?'+ Add new airline':'+ Request missing airline',h:ctx.add('airline')}:null}),{span:2,id:B.id('bk.airlineId'),hint:'The carrier. The booking supplier is chosen below.'});
+    h=FL('Trip type',B.seg('bk.tripType',TRIP_TYPES),{req:true,span:2,err:E('tripType')})+FL('Airline',combo(B.id('bk.airlineId'),airlineItems(b.airlineId),b.airlineId,ctx.b('bk.airlineId','text'),{ph:'Any / search airline or code…',search:'Search airline name or IATA code',add:ctx.add?{label:canAddCatalog('airline')?'+ Add new airline':'+ Request missing airline',h:ctx.add('airline')}:null}),{span:2,id:B.id('bk.airlineId'),hint:'The carrier. The booking supplier is chosen below.'});
     if(!multi)h+=FL('From',B.loc('bk.from',airportItems(b.from),{ph:'Airport or city…',search:'Search airport, city or code'}),{req:true,span:2,id:B.id('bk.from'),err:E('from')})+FL('To',B.loc('bk.to',airportItems(b.to),{ph:'Airport or city…',search:'Search airport, city or code'}),{req:true,span:2,id:B.id('bk.to'),err:E('to')})
       +FL('Departure',B.dt('bk.departAt'),{req:true,span:2,id:B.id('bk.departAt'),err:E('departAt')})+(b.tripType==='Return'?FL('Return',B.dt('bk.returnAt',{min:dOnly(b.departAt)}),{req:true,span:2,id:B.id('bk.returnAt'),err:E('returnAt')}):'')
       +FL('Cabin',B.sel('bk.cabin',CABINS),{id:B.id('bk.cabin')})+FL('Flight no(s).',B.tx('bk.flightNo',{ph:'If known'}),{id:B.id('bk.flightNo')});
@@ -1793,7 +1797,7 @@ function svcCostBlock(s,ctx){if(costLocked(s))return `<div class="fgrid">${FL('S
   const B=SB(s,ctx),units=UNITS[s.type].filter(u=>!(u[0]==='pvd'&&s.bk.transportType!=='Rent Per Day')),q=s.costMode==='unit'?unitQty(s):0,ad=me().isAdmin;
   const qq=s.supplierId?null:(s.pendingSupplierReq&&S.supplierRequests.find(z=>z.id===s.pendingSupplierReq));
   return `<div class="fgrid">
-   ${FL('Supplier',combo(B.id('supplierId'),supplierItems(s),s.supplierId,ctx.b('supplierId','text'),{ph:'Search approved suppliers…',search:`Approved ${SVC_TYPES[s.type]} suppliers`,add:ctx.supReq?{label:ad?'+ Add supplier (Admin)':'+ New supplier request',h:ctx.supReq}:null}),{span:2,id:B.id('supplierId'),err:(ctx.errs||{}).supplierId,hint:qq&&qq.status==='Pending'?`<span class="amber">⏳ “${esc(qq.name)}” awaiting Admin approval</span>`:'Only approved suppliers for this category.'})}
+   ${FL('Supplier',combo(B.id('supplierId'),supplierItems(s),s.supplierId,ctx.b('supplierId','text'),{ph:'Search approved suppliers…',search:`Approved ${SVC_TYPES[s.type]} suppliers`,add:ctx.supReq?{label:canAddSup()?'+ Add supplier':'+ New supplier request',h:ctx.supReq}:null}),{span:2,id:B.id('supplierId'),err:(ctx.errs||{}).supplierId,hint:qq&&qq.status==='Pending'?`<span class="amber">⏳ “${esc(qq.name)}” awaiting Admin approval</span>`:'Suppliers for this category.'})}
    ${FL('Cost basis',B.sel('unit',units,{ph:'Select…'}).replace('<option value="">Select…</option>',''),{id:B.id('unit')})}
    ${FL('Currency',B.sel('currency',CURRENCIES).replace('<option value="">Select…</option>',''),{id:B.id('currency')})}
    ${s.costMode==='unit'&&s.unit==='rooms'?roomCostRows(s,ctx,B)
@@ -1865,12 +1869,12 @@ function updSvcHead(i){const s=ndSvc(i),el=document.getElementById('svch-'+s.id)
 function pickCompany(v){if(ND.intake&&ND.intake.kind==='ok')ND.intake=null;ND.companyId=v;const ag=S.agencies.find(a=>a.id===v);ND.contactIdx=ag&&ag.agents.length===1?'0':'';ND.cf=null;ndDirty();render()}
 function pickContact(v){ND.contactIdx=v;ND.cf=null;ndDirty();render()}
 function pickIndividual(v){if(ND.intake&&ND.intake.kind==='ok')ND.intake=null;ND.individualId=v;ND.cf=null;ndDirty();render()}
-function openCf(kind,q){if(!me().canAddCustomers){toast('Your role can’t add customers. Ask an Admin for the “Add customers” permission.','warn');return}
+function openCf(kind,q){if(!canAddCust()){toast('Your role can’t add customers. Ask an Admin for the “Add customers” permission.','warn');return}
   if(kind==='company'){ND.custType='Corporate'}if(kind==='individual')ND.custType='Individual';
   ND.cf={kind,name:kind==='contact'?'':(q||''),country:'',cname:kind==='contact'?(q||''):'',email:'',phone:'',errs:[],dupId:null};render();refocus(kind==='contact'?'cf-cname':'cf-name')}
 function cfv(k,v){ND.cf[k]=v}
 function cfUse(){const f=ND.cf;if(f.kind==='company')pickCompany(f.dupId);else if(f.kind==='individual')pickIndividual(f.dupId);else pickContact(f.dupId)}
-function saveCustomer(){const f=ND.cf,u=me();if(!u.canAddCustomers){toast('Permission required','warn');return}
+function saveCustomer(){const f=ND.cf,u=me();if(!canAddCust(u)){toast('Permission required','warn');return}
   const tr=k=>(f[k]||'').trim().replace(/\s+/g,' '),em=v=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v),dg=v=>String(v||'').replace(/\D/g,'').slice(-9),e=[];f.dupId=null;f.bad=[];
   if(f.kind==='company'){if(!tr('name'))e.push('Enter the company / travel agency name.');if(!tr('cname'))e.push('Enter the first contact person.');if(!em(tr('email')))e.push('Enter a valid email for the contact person.');
     const d=tr('name')&&S.agencies.find(a=>normName(a.name)===normName(tr('name')));if(d){e.push(`“${d.name}” already exists.`);f.dupId=d.id}}
@@ -1900,7 +1904,7 @@ function statusHtml(){const s=ND.status;return s==='saving'?'<span class="spin">
   :s==='failed'?'<span class="red b">✕ Save failed</span> <span class="muted">Your changes are still here.</span>':s==='unsaved'?'<span class="dot" style="background:var(--amber)"></span><span class="amber b">Unsaved changes</span>':'<span class="dot" style="background:#aab"></span><span class="muted">Not saved yet</span>'}
 function updBar(){const el=$('#sstat');if(el)el.innerHTML=statusHtml();const n=document.querySelector('#nav .ndtag');if(n)n.style.display=ND&&ND.dirty?'':'none'}
 
-function secCustomer(m){const corp=ND.custType==='Corporate',ag=S.agencies.find(a=>a.id===ND.companyId),ind=S.individuals.find(x=>x.id===ND.individualId),can=me().canAddCustomers,cf=ND.cf;
+function secCustomer(m){const corp=ND.custType==='Corporate',ag=S.agencies.find(a=>a.id===ND.companyId),ind=S.individuals.find(x=>x.id===ND.individualId),can=canAddCust(),cf=ND.cf;
   const ct=ag&&ND.contactIdx!==''?ag.agents[+ND.contactIdx]:null;const ro=(l,v,o={})=>fld(l,`<div class="ctl ro">${v?esc(v):'<span class="muted">—</span>'}</div>`,{noTag:true,...o});
   const prior=corp?(ag?S.requests.filter(r=>r.customer.agencyId===ag.id).length:0):(ind?S.requests.filter(r=>r.customer.individualId===ind.id).length:0);
   let body;
@@ -2000,10 +2004,10 @@ function applySender(msg){if(!ND)ND=newDraft();const addr=normEmail(msg.fromAddr
   if(m.type==='exact'){selectHit(m.hits[0]);const pr=priorRequests(m.hits[0]);ND.intake={kind:'ok',text:`Recognized ${addr}: ${m.hits[0].label}`,prior:pr.slice(0,3).map(r=>r.id),priorN:pr.length}}
   else if(m.type==='multiple'){ND.intake={kind:'multi',text:`${addr} belongs to ${m.hits.length} saved customers. Choose one:`,hits:m.hits}}
   else if(m.type==='domain'){const ag=S.agencies.find(a=>a.id===m.agId);ND.custType='Corporate';ND.companyId=ag.id;ND.contactIdx='';
-    ND.cf=me().canAddCustomers?{kind:'contact',name:'',country:'',cname:msg.fromName||'',email:addr,phone:'',errs:[],dupId:null}:null;
+    ND.cf=canAddCust()?{kind:'contact',name:'',country:'',cname:msg.fromName||'',email:addr,phone:'',errs:[],dupId:null}:null;
     ND.intake={kind:'domain',text:`New sender from a known company: @${dom} belongs to ${ag.name}. Check the details and click Save Customer to add ${msg.fromName||'this person'} as a contact.`}}
   else{const ind=m.free;ND.custType=ind?'Individual':'Corporate';if(ind)ND.individualId='';else{ND.companyId='';ND.contactIdx=''}
-    ND.cf=me().canAddCustomers?(ind?{kind:'individual',name:msg.fromName||'',country:'',cname:'',email:addr,phone:'',errs:[],dupId:null}:{kind:'company',name:'',country:'',cname:msg.fromName||'',email:addr,phone:'',errs:[],dupId:null}):null;
+    ND.cf=canAddCust()?(ind?{kind:'individual',name:msg.fromName||'',country:'',cname:'',email:addr,phone:'',errs:[],dupId:null}:{kind:'company',name:'',country:'',cname:msg.fromName||'',email:addr,phone:'',errs:[],dupId:null}):null;
     ND.intake={kind:'new',text:`${addr} isn’t a saved customer yet. ${ind?'Personal email address, so it’s set up as an Individual.':'Company email domain, so it’s set up as a new Corporate customer.'} Complete the form and click Save Customer.`}}
   ndDirty();render()}
 function applyIntake(){const raw=($('#nd-raw')?.value||'').trim(),one=($('#nd-from')?.value||'').trim();
@@ -3385,7 +3389,7 @@ function hotelItemsIn(sel,dest){const d=String(dest||'').toLowerCase();return ho
 function autoHotelSupplier(s){const h=S.hotels.find(x=>x.id===s.bk.hotelId);if(!h)return;if(!s.bk.destination&&h.city)s.bk.destination=h.city;if(s.supplierId&&!s.supplierAuto)return;
   let sup=S.suppliers.find(x=>normName(x.name)===normName(h.name));
   if(!sup)sup=mkSupplier(h.name,{cats:['hotel'],p:'Direct hotel',notes:'Created automatically from the hotel directory'},me().id,Date.now(),'Created automatically when the hotel was chosen on a service');
-  else if(!sup.categories.includes('hotel'))sup.categories.push('hotel');
+  else if(!sup.categories.includes('hotel')&&(me().isAdmin||me().canManageCatalog))sup.categories.push('hotel');
   s.supplierId=sup.id;s.supplierName=sup.name;s.supplierAuto=true}
 /* ---------- D. pricing locks ---------- */
 const COST_PATHS=['supplierId','unit','unitCost','cost','currency','costZero','costMode'];
@@ -3630,7 +3634,7 @@ function renderSuppliers(){const u=me(),ad=u.isAdmin,pq=S.supplierRequests.filte
   const list=S.suppliers.filter(s=>(!SP.q||(s.name+' '+s.contact.person+' '+s.contact.email).toLowerCase().includes(SP.q.toLowerCase()))&&(!SP.cat||s.categories.includes(SP.cat))&&(SP.act==='all'||(SP.act==='active')===s.active)).sort((a,b)=>a.name.localeCompare(b.name));
   const tab=(k,l)=>`<button class="tab ${SP.tab===k?'on':''}" onclick="SP.tab='${k}';render()">${l}</button>`;
   $('#view').innerHTML=`<div class="flex between wrap"><div><h1>Suppliers</h1><div class="sub">${ad?'You are an Admin: you can add, edit, deactivate and approve suppliers.':'Only Admin users can create or approve suppliers. Submit a New Supplier Request if one is missing.'}</div></div>
-    <button class="btn primary" onclick="openSupReq(null)">${ad?'+ Add supplier':'+ New Supplier Request'}</button></div>
+    <button class="btn primary" onclick="openSupReq(null)">${canAddSup()?'+ Add supplier':'+ New Supplier Request'}</button></div>
   <div class="tabs">${tab('dir',`Directory (${S.suppliers.length})`)}${tab('req',`Supplier requests${pq.length?` <span class="badge b-amber">${pq.length} pending</span>`:''}`)}</div>
   ${SP.tab==='dir'?`<div class="card tablecard"><div class="tbar"><input type="search" placeholder="Search name or contact…" value="${esc(SP.q)}" oninput="SP.q=this.value;renderSupKeep()">
     <select onchange="SP.cat=this.value;render()"><option value="">All categories</option>${Object.entries(SVC_TYPES).map(([k,v])=>`<option value="${k}" ${SP.cat===k?'selected':''}>${v}</option>`).join('')}</select>
@@ -3655,7 +3659,7 @@ function supFormHtml(mode,v){v=v||{name:'',categories:SUPCTX?.type?[SUPCTX.type]
   return `<div id="sfErr"></div><label class="f">Supplier name *</label><input id="sfName" value="${esc(v.name)}" oninput="supDupHint(this.value,'${v.id||''}')"><div id="sfDup"></div>
   <label class="f" style="margin-top:10px">Service categories *</label><div class="flex wrap">${Object.entries(SVC_TYPES).map(([k,l])=>`<label class="flex small" style="cursor:pointer;margin-inline-end:10px"><input type="checkbox" name="sfcat" value="${k}" style="width:auto" ${v.categories.includes(k)?'checked':''}> ${l}</label>`).join('')}</div>
   <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:10px"><div><label class="f">Contact person</label><input id="sfPerson" value="${esc(v.contact.person)}"></div><div><label class="f">Email</label><input id="sfEmail" value="${esc(v.contact.email)}"></div><div><label class="f">Phone</label><input id="sfPhone" value="${esc(v.contact.phone)}"></div></div>
-  ${mode!=='request'?`<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px"><div><label class="f">Partnership status</label><select id="sfPart">${PARTNERSHIP.map(p=>`<option ${v.partnership===p?'selected':''}>${p}</option>`).join('')}</select></div>${mode==='edit'?`<div><label class="f">Status</label><select id="sfAct"><option value="1" ${v.active?'selected':''}>Active</option><option value="0" ${v.active?'':'selected'}>Inactive</option></select></div>`:''}</div>`:''}
+  ${mode!=='request'&&(mode!=='add'||me().isAdmin)?`<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px"><div><label class="f">Partnership status</label><select id="sfPart">${PARTNERSHIP.map(p=>`<option ${v.partnership===p?'selected':''}>${p}</option>`).join('')}</select></div>${mode==='edit'?`<div><label class="f">Status</label><select id="sfAct"><option value="1" ${v.active?'selected':''}>Active</option><option value="0" ${v.active?'':'selected'}>Inactive</option></select></div>`:''}</div>`:''}
   <label class="f" style="margin-top:10px">${mode==='request'?'Why is this supplier needed? *':'Notes'}</label><textarea id="sfNotes" rows="2">${esc(v.notes||'')}</textarea>`}
 function readSupForm(){return{name:$('#sfName').value.trim().replace(/\s+/g,' '),categories:[...document.querySelectorAll('input[name=sfcat]:checked')].map(x=>x.value),contact:{person:$('#sfPerson').value.trim(),email:$('#sfEmail').value.trim(),phone:$('#sfPhone').value.trim()},partnership:$('#sfPart')?.value,active:$('#sfAct')?$('#sfAct').value==='1':undefined,notes:$('#sfNotes').value.trim()}}
 function supDup(name,exId){const n=normName(name);if(!n)return{};const exact=S.suppliers.find(x=>x.id!==exId&&normName(x.name)===n);const reqd=S.supplierRequests.find(q=>q.status==='Pending'&&q.id!==exId&&normName(q.name)===n);
@@ -3664,9 +3668,11 @@ function supDupHint(v,ex){const d=supDup(v,ex),el=$('#sfDup');if(!el)return;el.i
 function validSup(f,mode,exId){const e=[];if(!f.name)e.push('Enter the supplier name.');if(!f.categories.length)e.push('Select at least one service category.');
   if(f.contact.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.contact.email))e.push('Email address is not valid.');if(mode==='request'&&!f.notes)e.push('Explain why this supplier is needed.');
   const d=supDup(f.name,exId);if(d.exact)e.push(`Duplicate: “${d.exact.name}” already exists${d.exact.active?'':' (inactive — an Admin can reactivate it)'}.`);if(d.reqd&&mode!=='approve')e.push(`Duplicate: “${d.reqd.name}” was already requested by ${ename(d.reqd.requestedBy)}.`);return e}
-function openSupReq(ctx){SUPCTX=ctx||null;const ad=me().isAdmin,mode=ad?'add':'request';
-  modal(`<h2>${ad?'Add supplier':'New Supplier Request'}</h2><p class="small muted">${ad?'As an Admin you can create the supplier directly.':'Only Admin users can approve and create suppliers. You’ll get a notification when it’s decided.'}${ctx&&(ctx.rid||ctx.draft)?' It will be linked to this service once created.':''}</p>${supFormHtml(mode)}
-  <div class="flex" style="justify-content:flex-end;margin-top:14px"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" onclick="submitSup('${mode}')">${ad?'Create supplier':'Submit request'}</button></div>`,'660px')}
+// Operations employees add suppliers directly (as Ad-hoc) so a booking is never held up; an Admin sets the partnership later.
+const canAddSup=(u=me())=>!!(u&&(u.isAdmin||isOps(u)));
+function openSupReq(ctx){SUPCTX=ctx||null;const ad=me().isAdmin,add=canAddSup(),mode=add?'add':'request';
+  modal(`<h2>${add?'Add supplier':'New Supplier Request'}</h2><p class="small muted">${ad?'As an Admin you can create the supplier directly.':add?'The supplier is added now as Ad-hoc and you can use it straight away. An Admin can set the partnership later.':'Only Admin users can approve and create suppliers. You’ll get a notification when it’s decided.'}${ctx&&(ctx.rid||ctx.draft)?' It will be linked to this service.':''}</p>${supFormHtml(mode)}
+  <div class="flex" style="justify-content:flex-end;margin-top:14px"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" onclick="submitSup('${mode}')">${add?'Create supplier':'Submit request'}</button></div>`,'660px')}
 function openSupEdit(id){if(!adminOnly())return;SUPCTX=null;const s=supById(id);
   modal(`<h2>Edit supplier</h2><p class="small muted">Every change is recorded in the supplier history.</p>${supFormHtml('edit',s)}<div class="flex" style="justify-content:flex-end;margin-top:14px"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" onclick="submitSup('edit','${id}')">Save changes</button></div>`,'660px')}
 function createSupplier(f,note){const u=me();const s=mkSupplier(f.name,{cats:f.categories,person:f.contact.person,email:f.contact.email,phone:f.contact.phone,p:f.partnership||'Ad-hoc',notes:f.notes},u.id,Date.now(),note);return s}
@@ -3680,7 +3686,7 @@ function submitSup(mode,id){const f=readSupForm(),e=validSup(f,mode,id);if(e.len
     if(SUPCTX?.rid){const r=getReq(SUPCTX.rid),s=svcOf(r,SUPCTX.sid);s.pendingSupplierReq=q.id;log(r,`New supplier requested for ${s.title}: ${f.name} (awaiting admin approval)`)}
     if(SUPCTX?.draft&&ND){const s=ND.services.find(x=>x.id===SUPCTX.draft);if(s){s.pendingSupplierReq=q.id;ndDirty()}}
     toast('Supplier request submitted to Admin')}
-  if(mode==='add'){if(!adminOnly())return;const s=createSupplier(f,`Supplier created by ${u.name} (Admin)`);notify(everyone(),`New supplier available: ${s.name} — ${cats} (${s.partnership})`,'suppliers');linkSupplier(SUPCTX,s);toast('Supplier created')}
+  if(mode==='add'){if(!canAddSup(u)){toast('Admin permission required','warn');return}if(!u.isAdmin)f.partnership='Ad-hoc';const s=createSupplier(f,`Supplier created by ${u.name}${u.isAdmin?' (Admin)':''}`);notify(everyone().filter(x=>x!==u.id),`New supplier available: ${s.name} — ${cats} (${s.partnership}), added by ${u.name}`,'suppliers');linkSupplier(SUPCTX,s);toast('Supplier created')}
   if(mode==='edit'){if(!adminOnly())return;editSupplier(id,f);toast('Supplier updated')}
   SUPCTX=null;closeModal();commit()}
 function editSupplier(id,f){const s=supById(id),u=me(),h=t=>s.history.push({at:Date.now(),by:u.id,text:t});
@@ -3752,7 +3758,7 @@ function renderAdmin(){const u=me(),ad=u.isAdmin,dis=ad?'':'disabled',st=S.setti
       <td><select ${dis} onchange="setPerm('${e.id}','dept',this.value)">${DEPTS.map(l=>`<option ${e.dept===l?'selected':''}>${l}</option>`).join('')}</select></td>
       <td><input type="checkbox" style="width:auto" ${dis} ${e.canReassign?'checked':''} onchange="setPerm('${e.id}','canReassign',this.checked)"></td>
       <td><input type="checkbox" style="width:auto" ${dis} ${e.canVerify?'checked':''} onchange="setPerm('${e.id}','canVerify',this.checked)"></td>
-      <td><input type="checkbox" style="width:auto" ${dis} ${e.canAddCustomers?'checked':''} onchange="setPerm('${e.id}','canAddCustomers',this.checked)"></td>
+      <td><input type="checkbox" style="width:auto" ${isOps(e)?'disabled title="Everyone in Operations adds customers"':dis} ${e.canAddCustomers||isOps(e)?'checked':''} onchange="setPerm('${e.id}','canAddCustomers',this.checked)"></td>
       <td><input type="checkbox" style="width:auto" ${dis} ${e.canManageCatalog?'checked':''} onchange="setPerm('${e.id}','canManageCatalog',this.checked)"></td>
       <td><input type="checkbox" style="width:auto" ${dis} ${e.isAdmin?'checked':''} onchange="setPerm('${e.id}','isAdmin',this.checked)"></td></tr>`).join('')}
     </tbody></table>
@@ -4246,7 +4252,8 @@ const supFin=u=>{u=u||me();return typeof fp==='function'&&fp(u,'supAcc')};
 function svcDate(r,s){const [a]=svcRange(s);return a?String(a).slice(0,10):dateStr(r.receivedAt||r.createdAt||Date.now())}
 function supSvcs(id){const o=[];S.requests.forEach(r=>r.services.forEach(s=>{if(s.supplierId===id)o.push({r,s,d:svcDate(r,s)})}));return o.sort((a,b)=>b.d.localeCompare(a.d))}
 function supStats(id){const L=supSvcs(id),yr=addDays(todayStr(),-365),live=L.filter(o=>o.s.status!=='Cancelled');
-  const cost12=sumByCurrency(live.filter(o=>o.d>=yr&&costKnown(o.s)),o=>({amount:o.s.cost,currency:o.s.currency}));
+  // Booked cost: only services actually booked or confirmed with the supplier.
+  const cost12=sumByCurrency(live.filter(o=>o.d>=yr&&SUP_DONE.includes(o.s.status)&&costKnown(o.s)),o=>({amount:o.s.cost,currency:o.s.currency}));
   const last=L.reduce((m,o)=>Math.max(m,o.r.receivedAt||0),0);
   return{L,n:L.length,reqs:new Set(L.map(o=>o.r.id)).size,open:L.filter(o=>SUP_OPEN.includes(o.s.status)).length,done:L.filter(o=>SUP_DONE.includes(o.s.status)).length,canc:L.filter(o=>o.s.status==='Cancelled').length,cost12,last}}
 function supPayables(id){return (S.fin&&S.fin.payables||[]).filter(p=>p.supplierId===id&&p.status!=='Cancelled')}
@@ -4261,14 +4268,14 @@ function relDay(ms){if(!ms)return '—';const d=dateStr(ms),t=todayStr();if(d===
 function renderSuppliers(){const u=me(),ad=u.isAdmin,pq=S.supplierRequests.filter(q=>q.status==='Pending');
   if(SP.tab==='req')return renderSupRequests();
   const mStart=todayStr().slice(0,8)+'01',all=S.suppliers.map(s=>({s,st:supStats(s.id)}));
-  const month=[];S.requests.forEach(r=>r.services.forEach(x=>{if(x.supplierId&&x.status!=='Cancelled'&&costKnown(x)&&svcDate(r,x)>=mStart&&svcDate(r,x).slice(0,7)===mStart.slice(0,7))month.push(x)}));
+  const month=[];S.requests.forEach(r=>r.services.forEach(x=>{if(x.supplierId&&SUP_DONE.includes(x.status)&&costKnown(x)&&svcDate(r,x)>=mStart&&svcDate(r,x).slice(0,7)===mStart.slice(0,7))month.push(x)}));
   const act=S.suppliers.filter(s=>s.active).length,ctr=S.suppliers.filter(s=>s.active&&['Contracted','Preferred'].includes(s.partnership)).length;
   const base=all.filter(({s})=>(SP.act==='all'||(SP.act==='active')===s.active)&&(!SP.q||(s.name+' '+s.contact.person+' '+s.contact.email).toLowerCase().includes(SP.q.toLowerCase())));
   const list=base.filter(({s})=>!SP.cat||s.categories.includes(SP.cat)).sort((a,b)=>SP.sort==='name'?a.s.name.localeCompare(b.s.name):SP.sort==='last'?b.st.last-a.st.last:(b.st.n-a.st.n)||a.s.name.localeCompare(b.s.name));
   const chip=(k,l,n)=>`<button type="button" class="sp-chip${SP.cat===k?' on':''}" aria-pressed="${SP.cat===k}" onclick="SP.cat='${k}';render()">${l} <span>${n}</span></button>`;
   $('#view').innerHTML=`<div class="sp">
   <div class="flex between wrap" style="align-items:flex-end;gap:12px"><div><h1>Suppliers</h1><div class="sub">Everyone you book with. Click a supplier to see its services${supFin(u)?', payments':''} and reports.${ad?'':' Only Admin users can add or approve suppliers: send a New Supplier Request if one is missing.'}</div></div>
-   <button class="btn primary" onclick="openSupReq(null)">${ad?'+ Add supplier':'+ New Supplier Request'}</button></div>
+   <button class="btn primary" onclick="openSupReq(null)">${canAddSup()?'+ Add supplier':'+ New Supplier Request'}</button></div>
   <div class="sp-kpis">
    <div class="sp-kpi"><b>${act}</b><span class="l">Active suppliers</span><span class="s">${S.suppliers.length-act} inactive</span></div>
    <div class="sp-kpi"><b>${ctr}</b><span class="l">Contracted or preferred</span><span class="s">agreed rates</span></div>
@@ -4366,10 +4373,10 @@ function supRepTab(sup,f){const [a,z]=supRepRange(),R=supRepRows(sup),cost=R.fil
    <label class="sp-f">Date by<select onchange="SX.rby=this.value;render()">${[['svc','Service date'],['rcv','Request received']].map(([k,v])=>`<option value="${k}" ${SX.rby===k?'selected':''}>${v}</option>`).join('')}</select></label>
    <div class="flex" style="margin-inline-start:auto;gap:8px;align-self:flex-end"><button class="btn" onclick="window.print()">Print</button><button class="btn primary" id="sxCsv" onclick="supCsv('${sup.id}')">Download CSV</button></div></div>
   <div class="sp-print-h"><h2>${esc(sup.name)} — supplier report</h2><div class="small">${fmtDay(a)} → ${fmtDay(z)} · ${SX.rby==='svc'?'by service date':'by request received date'} · printed ${fmtDT(Date.now())}</div></div>
-  <div class="sp-sum"><div><span>Services</span><b>${R.length}</b><em>in ${new Set(R.map(o=>o.r.id)).size} requests</em></div><div><span>Booked cost</span><b>${cost.length?fmtCurMap(tot):'—'}</b><em>${cost.length&&Object.keys(tot).length===1?'avg '+money(tot[cur]/cost.length,cur)+' per service':'cancelled not counted'}</em></div>
+  <div class="sp-sum"><div><span>Services</span><b>${R.length}</b><em>in ${new Set(R.map(o=>o.r.id)).size} requests</em></div><div><span>Supplier cost</span><b>${cost.length?fmtCurMap(tot):'—'}</b><em>${cost.length&&Object.keys(tot).length===1?'avg '+money(tot[cur]/cost.length,cur)+' per service':'cancelled not counted'}</em></div>
    ${f?`<div><span>Paid</span><b>${Object.keys(paid).length?fmtCurMap(paid):'—'}</b><em>Finance &amp; Admin only</em></div><div><span>Not paid yet</span><b class="${Object.values(bal).some(v=>v>0)?'amber':''}">${Object.keys(bal).length?fmtCurMap(bal):'—'}</b><em>booked cost minus paid</em></div>`:''}<div><span>Cancelled</span><b>${canc}</b><em>not in the totals</em></div></div>
-  ${R.length?`<div class="sp-two"><div class="sp-box"><h3>Booked cost by month${Object.keys(tot).length>1?` <span class="small muted">(${cur} only)</span>`:''}</h3>
-     <div class="sp-bars" role="img" aria-label="Booked cost by month in ${cur}: ${months.map((m,i)=>m+' '+Math.round(mv[i])).join(', ')}">${months.map((m,i)=>`<div class="bar"><span>${mv[i]?money(mv[i],cur).replace(/\.00$/,''):''}</span><i style="height:${Math.round(mv[i]/mx*140)}px"></i><em>${new Date(m+'-15').toLocaleDateString('en-GB',{month:'short'})}</em></div>`).join('')}</div></div>
+  ${R.length?`<div class="sp-two"><div class="sp-box"><h3>Supplier cost by month${Object.keys(tot).length>1?` <span class="small muted">(${cur} only)</span>`:''}</h3>
+     <div class="sp-bars" role="img" aria-label="Supplier cost by month in ${cur}: ${months.map((m,i)=>m+' '+Math.round(mv[i])).join(', ')}">${months.map((m,i)=>`<div class="bar"><span>${mv[i]?money(mv[i],cur).replace(/\.00$/,''):''}</span><i style="height:${Math.round(mv[i]/mx*140)}px"></i><em>${new Date(m+'-15').toLocaleDateString('en-GB',{month:'short'})}</em></div>`).join('')}</div></div>
     <div class="sp-box"><h3>By customer</h3><table class="mini"><thead><tr><th>Customer</th><th class="right">Services</th><th class="right">Cost</th></tr></thead><tbody>${Object.entries(byC).sort((x,y)=>y[1].n-x[1].n).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="right">${v.n}</td><td class="right b">${fmtCurMap(v.c)}</td></tr>`).join('')||'<tr><td colspan="3" class="muted">—</td></tr>'}</tbody></table></div></div>`:''}
   <h3 style="margin:16px 0 6px">Services in this report</h3><div class="tablewrap"><table class="sp-tbl"><thead><tr><th>${SX.rby==='svc'?'Service date':'Received'}</th><th>Request</th><th>Customer</th><th>Service</th><th>Status</th><th class="right">Cost</th>${f?'<th class="right">Paid</th>':''}</tr></thead><tbody>
   ${R.map(({r,s,k})=>{const p=f?svcPaid(s):null;return `<tr class="${s.status==='Cancelled'?'inact':''}"><td class="nowrap">${fmtDay(k)}</td><td>${r.id}</td><td>${esc(r.customer.agency)}</td><td>${esc(s.title)}</td><td>${esc(s.status)}</td><td class="right">${costTxt(s)}</td>${f?`<td class="right">${p?fmtCurMap(p):'—'}</td>`:''}</tr>`}).join('')||`<tr><td colspan="${f?7:6}"><div class="empty">No services with this supplier in this period.</div></td></tr>`}
@@ -5276,7 +5283,7 @@ exportReport=function(){if(!fp(me(),'exportReports'))return deny();const {H,R}=R
 
 /* ===================== v24 Admin & Permissions: teams, roles + extras, working hours, services in one place ===================== */
 /* ---------- roles ---------- */
-const OPS_ROLES={consultant:{l:'Travel consultant',d:'Works on the requests given to them.',see:'all',f:{canReassign:false,canAddCustomers:false,canManageCatalog:false},does:['Sees all requests (as agreed for Operations)','Creates &amp; handles requests','Asks to add a hotel / airline']},
+const OPS_ROLES={consultant:{l:'Travel consultant',d:'Works on the requests given to them.',see:'all',f:{canReassign:false,canAddCustomers:true,canManageCatalog:false},does:['Sees all requests (as agreed for Operations)','Creates &amp; handles requests','Adds new customers, hotels, airlines &amp; suppliers']},
   leader:{l:'Team leader',d:'Runs a team and shares out the work.',see:'all',f:{canReassign:true,canAddCustomers:true,canManageCatalog:false},does:['Sees all requests; follows the team’s work','Assign &amp; reassign','Add new customers']},
   manager:{l:'Operations manager',d:'Sees and runs all of Operations.',see:'all',f:{canReassign:true,canAddCustomers:true,canManageCatalog:true},does:['Sees all requests','Assign &amp; reassign anyone','Add customers','Approve hotels &amp; airlines']},
   none:{l:'No operations access',d:'Does not handle requests.',see:'none',f:{canReassign:false,canAddCustomers:false,canManageCatalog:false},does:[]}};

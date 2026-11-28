@@ -3549,3 +3549,11 @@ rejected, send again = مرفوضة، ابعتها تاني
 cost changed, send again = التكلفة اتغيّرت، ابعتها تاني
 Send for pricing… = إرسال للتسعير…
 Only the employee who took the request, a team leader or manager, or an Admin records the customer’s answer. = تسجيل رد العميل للموظف اللي استلم الطلب، أو قائد الفريق أو المدير، أو الأدمن.
+## Operations add suppliers and hotels directly
+Supplier cost by month = تكلفة المورد حسب الشهر
+The supplier is added now as Ad-hoc and you can use it straight away. An Admin can set the partnership later. = المورد هيتضاف دلوقتي كـ«حسب الحاجة» وتقدر تستخدمه على طول. الأدمن يقدر يغيّر نوع الشراكة بعدين.
+Suppliers for this category. = موردين الفئة دي.
+It will be linked to this service. = هيترابط بالخدمة دي.
+Add hotel = إضافة فندق
+# hotels in the directory · not in the list? add it = # فندق في الدليل · مش موجود؟ ضيفه
+Adds new customers, hotels, airlines & suppliers = يضيف عملاء وفنادق وشركات طيران وموردين جداد
