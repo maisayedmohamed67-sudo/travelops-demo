@@ -3541,3 +3541,10 @@ superseded = مُستبدل
 changes requested = طُلبت تعديلات
 declined = مرفوض
 Quotation QT-#-#-# generated. Review it, then send. = اتعمل عرض السعر QT-#-#-#. راجعه وبعدين ابعته.
+## Services not sent for pricing
+⚠ # service(s) not sent for pricing = ⚠ # خدمة لم تُرسل للتسعير
+⚠ # not sent for pricing = ⚠ # لم تُرسل للتسعير
+not sent yet = لم تُرسل بعد
+rejected, send again = مرفوضة، ابعتها تاني
+cost changed, send again = التكلفة اتغيّرت، ابعتها تاني
+Send for pricing… = إرسال للتسعير…
