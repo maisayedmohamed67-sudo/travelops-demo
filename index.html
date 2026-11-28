@@ -3901,7 +3901,8 @@ window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);
   if(LAST_HASH==='new-request'&&h!=='new-request'&&ND&&ND.dirty){NAV_SKIP=true;location.hash='new-request';confirmDiscard(()=>{location.hash=h});return}
   LAST_HASH=h;route();window.scrollTo(0,0)});
 window.addEventListener('beforeunload',e=>{if(ND&&ND.dirty){e.preventDefault();e.returnValue='You have unsaved changes.';return e.returnValue}});
-render();if(me())checkBreaches();
+// First draw after the whole script has run: some pages (pricing, price review, booking) use helpers defined further down.
+setTimeout(()=>{render();if(me())checkBreaches()},0);
 setInterval(()=>{document.querySelectorAll('[data-sla]').forEach(el=>{const r=getReq(el.dataset.sla);if(r)el.innerHTML=slaBadge(r)});
   document.querySelectorAll('[data-psla]').forEach(el=>{const [a,b]=el.dataset.psla.split('|'),r=getReq(a),s=r&&svcOf(r,b);if(s)el.innerHTML=prBadge(lastRound(s))});
   document.querySelectorAll('[data-ptimer],[data-ppill]').forEach(el=>{const [a,b]=(el.dataset.ptimer||el.dataset.ppill).split('|'),r=getReq(a),s=r&&svcOf(r,b),x=s&&lastRound(s);if(!x||x.respondedAt)return;const t=prTimer(x);if(el.dataset.ptimer){el.className='pq-timer '+t.cls;el.innerHTML=`<b>${t.big}</b><span>${t.small}</span>`}else{el.className='pq-pill '+t.cls;el.innerHTML=prTimerPill(x)}})},1000);
