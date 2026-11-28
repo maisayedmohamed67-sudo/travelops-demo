@@ -82,6 +82,13 @@ test('a driver sees only their trips, without prices or contacts', async () => {
   assert.deepEqual((await see('d1')).filter(d => d.c === 'trips').map(d => d.id), ['t1']);
 });
 
+test('a driver does not get the price per vehicle type', async () => {
+  const { put, get } = await boot();
+  await put('e1', 'requests', 'RQ-1', r => { r.services.find(s => s.id === 's3').bk.vlines = [{ vid: 'v5', n: 1, cost: 77 }]; return r; });
+  const s3 = (await get('d1', 'requests', 'RQ-1')).body.services[0];
+  assert.deepEqual(s3.bk.vlines, [{ vid: 'v5', n: 1 }]);
+});
+
 test('unknown or inactive people get nothing', async () => {
   const { store, put, no } = await boot();
   assert.deepEqual((await data.pull(store, user('zz'))).docs, []);

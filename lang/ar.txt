@@ -3560,3 +3560,16 @@ Adds new customers, hotels, airlines & suppliers = يضيف عملاء وفنا�
 ## Cars and drivers
 This plate is already set for vehicle # of this service. = اللوحة دي متحددة بالفعل للعربية # في نفس الخدمة.
 This driver is already set for vehicle # of this service. = السواق ده متحدد بالفعل للعربية # في نفس الخدمة.
+## Several vehicle types in one transport service
+Each vehicle type its own price = سعر لكل نوع عربية
++ Add vehicle type = + إضافة نوع عربية
+vehicle(s) = عربية
+Price per vehicle for each type = سعر العربية لكل نوع
+Price per vehicle per day for each type = سعر العربية في اليوم لكل نوع
+# for # vehicle(s) = # عن # عربية
+# for # vehicle(s) × # day(s) = # عن # عربية × # يوم
+# of # vehicle types priced = # من # أنواع عربيات متسعّرة
+Choose the transportation type and the vehicles first. = اختار نوع النقل والعربيات الأول.
+Enter the rental start and end to count the days. = اكتب بداية ونهاية الإيجار عشان تتحسب الأيام.
+per vehicle = للعربية
+per vehicle per day × # day(s) = للعربية في اليوم × # يوم
