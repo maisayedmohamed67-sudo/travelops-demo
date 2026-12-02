@@ -6192,6 +6192,49 @@ async function clearSample(){const pw=v$('clPw'),ok=(v$('clOk')||'').trim();if(o
   const b=$('#clGo');if(b)b.disabled=true;let r;try{r=await fetch('/api/data/clear',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw,confirm:'CLEAR'})})}catch(e){if(b)b.disabled=false;return deny('The connection failed. Nothing was removed.')}
   if(!r.ok){if(b)b.disabled=false;return deny(r.status===403?'Wrong password. Nothing was removed.':r.status===429?'Too many attempts. Please wait a few minutes.':'Nothing was removed. Please try again.')}
   closeModal();toast('Sample data cleared. Reloading…');setTimeout(()=>location.reload(),900)}
+/* ===================== v30 — Sign-in accounts from the employee page (signed-in system, Admin only) ===================== */
+/* The Admin creates the person's sign-in account here, gets the activation link, sends a new one, or stops the account.
+   The server (/api/users…) checks the Admin right again; the link is shown only on this screen. */
+const ACCT={list:null,at:0,link:{},busy:false};
+async function acctCall(url,body){let r;try{r=await fetch(url,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})}catch(e){throw new Error('net')}
+  if(r.status===401){location.replace('/login');throw new Error('signed_out')}let d={};try{d=await r.json()}catch(e){}if(!r.ok)throw new Error(d.error||'other');return d}
+const ACCT_ERR={duplicate:'This email already has an account.',bad_email:'Enter a valid sign-in email.',bad_input:'The name or employee code is not valid.',not_yourself:'You cannot stop your own account.',net:'The connection failed. Please try again.',other:'Something went wrong. Please try again.'};
+async function acctLoad(force){if(!AUTH||!me().isAdmin)return;if(ACCT.list&&!force&&Date.now()-ACCT.at<60000)return;try{ACCT.list=(await acctCall('/api/users')).users;ACCT.at=Date.now()}catch(e){ACCT.list=ACCT.list||[]}}
+const acctT=s=>window.UI_LANG==='ar'&&window.__tr&&window.__tr(s)||s;
+const acctOf=id=>(ACCT.list||[]).find(a=>a.empId===id);
+async function acctDo(id,fn,okMsg){if(ACCT.busy)return;ACCT.busy=true;try{const d=await fn();if(d&&d.link)ACCT.link[id]=location.origin+d.link;await acctLoad(true);toast(okMsg)}catch(e){deny(ACCT_ERR[e.message]||ACCT_ERR.other)}ACCT.busy=false;render()}
+function acctCreate(id){const e=emp(id);if(!e||!AUTH||!me().isAdmin)return deny();const em=(v$('acEmail')||e.email||'').trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))return deny('Enter a valid sign-in email');
+  if(e.email!==em){e.email=em;save()}acctDo(id,()=>acctCall('/api/users',{name:e.name,email:em,empId:id,isAdmin:!!e.isAdmin}),'Account created — send the activation link')}
+function acctInvite(id){const a=acctOf(id);if(a)acctDo(id,()=>acctCall('/api/users/invite',{id:a.id}),'New activation link ready')}
+function acctEmail(id){const a=acctOf(id),em=(v$('acEmail')||'').trim().toLowerCase();if(!a)return;if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))return deny('Enter a valid sign-in email');if(em===a.email)return toast('No change');acctDo(id,()=>acctCall('/api/users/edit',{id:a.id,email:em,name:emp(id).name}),'Sign-in email changed')}
+function acctActive(id,on){const a=acctOf(id);if(!a)return;if(!on&&!confirm(acctT('Stop this account? The person is signed out at once and can’t sign in until you start it again.')))return;acctDo(id,()=>acctCall('/api/users/active',{id:a.id,active:on}),on?'Account started':'Account stopped')}
+function acctCopy(id){const v=ACCT.link[id];if(!v)return;(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(()=>toast('Link copied'),()=>{const i=$('#acLink');if(i){i.select();document.execCommand('copy');toast('Link copied')}})}
+function acctCard(id){const e=emp(id),a=acctOf(id),lk=ACCT.link[id];
+  if(!ACCT.list)return`<section class="card ad-sec" id="epAcct" data-pt="acct"><h3>Sign-in account</h3><div class="small muted">Loading…</div></section>`;
+  const st=!a?'':!a.active?'<span class="badge b-red">Stopped</span>':a.activated?'<span class="badge b-green">Active</span>':'<span class="badge b-amber">Waiting for activation</span>';
+  const linkBox=lk?`<div class="infobox small" style="margin-top:12px"><b>Activation link</b><div>Send it to this person only (WhatsApp or email). It works once, for 48 hours.</div>
+    <div class="flex" style="margin-top:6px"><input class="ctl" id="acLink" readonly dir="ltr" data-no-tr value="${esc(lk)}" onclick="this.select()"><button class="btn" onclick="acctCopy('${id}')">Copy</button></div></div>`:'';
+  const body=!a?`<div class="small">No sign-in account yet, so this person can’t open the system.</div>
+    <div class="fgrid" style="margin-top:10px">${fld('Sign-in email',`<input class="ctl" id="acEmail" dir="ltr" data-no-tr value="${esc(e.email||'')}" placeholder="name@company.com">`,{span:2})}</div>
+    <div class="small muted">They choose their own password from the activation link.</div>${e.isAdmin?'<div class="small muted">This person is an Admin, so the account gets Admin rights.</div>':''}
+    <button class="btn primary" id="acGo" style="margin-top:10px" onclick="acctCreate('${id}')">Create sign-in account</button>`
+   :`<div class="flex" style="gap:10px;align-items:center"><b>Status</b> ${st}</div>
+    <div class="fgrid" style="margin-top:10px">${fld('Sign-in email',`<div class="flex"><input class="ctl" id="acEmail" dir="ltr" data-no-tr value="${esc(a.email)}"><button class="btn" onclick="acctEmail('${id}')">Save</button></div>`,{span:2})}</div>
+    <div class="flex" style="margin-top:6px;flex-wrap:wrap">${a.active?`<button class="btn primary" onclick="acctInvite('${id}')">${a.activated?'Send a new link (forgot password)':'New activation link'}</button>`:''}
+    ${a.empId===AUTH.empId?'':a.active?`<button class="btn danger" onclick="acctActive('${id}',false)">Stop account</button>`:`<button class="btn" onclick="acctActive('${id}',true)">Start account</button>`}</div>`;
+  return`<section class="card ad-sec" id="epAcct" data-pt="acct"><h3>Sign-in account</h3>${body}${linkBox}</section>`}
+renderEmpPage=(function(o){return function(id){o(id);if(!AUTH||!me().isAdmin)return;const e=emp(id),m=$('.ad-main');if(!e||!m)return;
+  if(!ACCT.list){acctLoad().then(()=>{if(location.hash.slice(1)==='emp-'+id||$('#epAcct'))render()})}
+  const tabs=m.querySelector('.pm-tabs'),on=EMPT[id]==='acct'||!tabs;
+  m.insertAdjacentHTML('beforeend',acctCard(id));const sec=$('#epAcct');
+  if(tabs){const a=acctOf(id),dot=ACCT.list&&!a?' <span class="ad-badge">!</span>':'';
+    tabs.insertAdjacentHTML('beforeend',`<button role="tab" id="acTab" aria-selected="${on}" class="${on?'on':''}" onclick="EMPT['${id}']='acct';render()">Sign-in account${dot}</button>`);
+    if(on){[...m.children].forEach(s=>{if(s.dataset&&s.dataset.pt&&s!==sec)s.classList.add('pm-hide')});tabs.querySelectorAll('button').forEach(b=>{if(b.id!=='acTab'){b.classList.remove('on');b.setAttribute('aria-selected','false')}})}
+    else sec.classList.add('pm-hide')}}})(renderEmpPage);
+/* "Add employee" can create the sign-in account at the same time */
+openAddEmp=(function(o){return function(){o();if(!AUTH)return;const ib=document.querySelector('#modal .infobox');if(ib)ib.outerHTML=`<label class="flex small" style="margin-top:10px"><input type="checkbox" id="neAcct" style="width:auto" checked> Also create their sign-in account (uses the work email) — you get the activation link on their page</label>`}})(openAddEmp);
+addEmployee=(function(o){return function(){const want=AUTH&&$('#neAcct')&&$('#neAcct').checked,em=(v$('neEmail')||'').trim();if(want&&!em)return deny('Enter the work email to create the sign-in account, or untick the box');
+  const before=new Set(S.employees.map(e=>e.id));o();const n=S.employees.find(e=>!before.has(e.id));if(!n||!want)return;EMPT[n.id]='acct';acctLoad(true).then(()=>acctCreate(n.id))}})(addEmployee);
 /* the server's data is compared from here on: every section above has run its migration */
 if(AUTH){render();NET.start()}
 </script>
