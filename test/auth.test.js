@@ -45,7 +45,7 @@ test('setup works once and needs the code', async t => {
 
 test('a lost Admin password is replaced with the setup code and the Admin email', async t => {
   const { post, get, setup, store } = await boot(t);
-  assert.deepEqual(await (await get('/api/status')).json(), { setup: true, code: true });
+  { const s = await (await get('/api/status')).json(); assert.equal(s.setup, true); assert.equal(s.code, true); }
   const old = await setup();
   assert.equal((await (await get('/api/status')).json()).setup, false);
   await store.createUser({ empId: 'e2', email: 'omar@company.example', name: 'Omar', isAdmin: false });
@@ -167,4 +167,10 @@ test('the Admin changes an account email and name; the new email signs in', asyn
   assert.equal((await post('/api/users/edit', { id: 1, email: 'Real.Admin@company.example', name: 'Real Admin' }, admin)).status, 200);
   assert.equal((await post('/api/login', { email: 'real.admin@company.example', password: PW })).status, 200, 'signs in with the new email');
   assert.equal((await post('/api/login', { email: 'nadia.farouk@company.example', password: PW })).status, 401, 'the old email no longer works');
+});
+
+test('the status shows a fingerprint of the running version', async t => {
+  const { get } = await boot(t);
+  const s = await (await get('/api/status')).json();
+  assert.match(s.version, /^[0-9a-f]{10}$/);
 });
