@@ -5343,6 +5343,8 @@ const OPS_FLAGS=[['canReassign','Assign &amp; reassign requests','give requests 
 const PRICE_ROLES={none:{l:'Does not price',d:''},pricer:{l:'Pricing manager',d:'Approves prices for the services ticked on their page.',does:['Gets price requests for their services','Approves or sends back prices','Sees requests they price']},senior:{l:'Senior pricing manager',d:'Leads pricing and sees all requests.',does:['Everything a pricing manager does','Sees all requests']}};
 const FIN_ALL=FIN_PERMS.map(p=>p[0]).filter(k=>k!=='selfApprove');
 const FIN_ROLES={none:{l:'No finance access',d:'',k:[]},register:{l:'Registers payments',d:'For Operations. Records money a customer says they paid.',k:['regPay'],does:['Register a customer payment','Answer Accounting’s questions']},
+  treasury:{l:'Treasury',d:'Keeps the cash box and the bank movements.',k:['view','custAcc','supAcc','regPay','recSupPay','execOut','recExp','advances','viewBank'],does:['Register customer payments','Record supplier payments and expenses','Record when a payment is made','Employee advances','See bank and cash balances']},
+  invoices:{l:'Invoices clerk',d:'Records supplier invoices and customer payments.',k:['view','custAcc','supAcc','regPay','recSupPay','viewReports'],does:['Record supplier invoices (obligations)','Register customer payments','Customer and supplier accounts','See financial reports']},
   accountant:{l:'Accountant',d:'Checks money in and out, keeps the books.',k:['view','custAcc','supAcc','regPay','verifyPay','rejectPay','recSupPay','execOut','recExp','advances','viewBank','importStmt','reconcile','viewReports','exportReports'],does:['Verify / reject customer payments','Customer &amp; supplier accounts','Record expenses and supplier payments','Bank accounts &amp; reconciliation','Reports and downloads']},
   approver:{l:'Finance approver',d:'Says yes to bigger payments, within a limit.',k:['view','approveOut','approveExp','viewReports'],does:['Approve supplier payments','Approve company expenses','See financial reports']},
   manager:{l:'Finance manager',d:'Everything in finance, including bank settings.',k:FIN_ALL,does:['All Accountant rights','Add / edit bank accounts','Approve reconciliation','Correct records']}};
@@ -5418,7 +5420,7 @@ slaStatsToday=(function(o){return function(vis){const res=o(vis),t=todayStr(),li
 repFirst=function(r){const f=firstReplyAt(r);return f?rWork(r,r.receivedAt,f)/M:null};
 /* ---------- who sees which requests ---------- */
 canSee=function(r,u=me()){if(!u)return false;if(u.isAdmin)return true;const R=u.roles||{};
-  if(R.price==='senior'||['accountant','approver','manager'].includes(R.fin))return true;const see=u.see||'own';if(see==='all')return true;
+  if(R.price==='senior'||['accountant','approver','manager','treasury','invoices'].includes(R.fin))return true;const see=u.see||'own';if(see==='all')return true;
   if(see!=='none'){if(!r.assignee||r.assignee===u.id)return true;if((r.services||[]).some(s=>s.comm&&s.comm.responsible===u.id))return true;if(see==='team'&&teamOf(u.id).includes(r.assignee))return true}
   return (r.services||[]).some(s=>s.pricing&&s.pricing.rounds.length&&canPriceCat(u,s.type))};
 /* hidden built-in services stay out of the add menus */
@@ -6142,6 +6144,54 @@ renderEmpPage=(function(o){return function(id){o(id);const e=emp(id),m=$('.ad-ma
     if(e.leader&&emp(e.leader))L.push(`<li><span>Team leader</span>: <b data-no-tr>${esc(ename(e.leader))}</b></li>`);if(teamOf(id).length)L.push(`<li><span>Team</span>: <span data-no-tr>${teamOf(id).map(t=>esc(ename(t))).join(', ')}</span></li>`);
     L.push(`<li><span>${(e.hours||{}).mode==='own'?'Own shift':'Company hours'}</span></li>`);if(onLeave(e))L.push('<li><b>On leave today</b></li>');if(!empActive(e))L.push('<li class="n"><b>Deactivated</b></li>');
     pl.innerHTML=L.filter(Boolean).join('');pl.classList.add('pm-can','pm-one')}}})(renderEmpPage);
+/* ===================== v29 — Before real use: opening balances import, clearing the sample data ===================== */
+/* Opening balances: one file with the bank and cash accounts and what the company owes each supplier on the start date. */
+const OB_HEAD=['Type','Name','Currency','Amount','Date','Bank','Note'];
+function obTemplate(){finDownload(toCsv([OB_HEAD,['Bank','Main account','EGP','250000','2026-12-01','Bank name',''],['Cash','Cash box','EGP','15000','2026-12-01','',''],['Supplier','Supplier name','USD','1200','2026-12-01','','Invoice 554']]),'opening-balances.csv')}
+let OB=null;
+function openOpening(){if(!fp(me(),'manageBank'))return deny();OB={rows:[],note:''};renderOpening()}
+function renderOpening(){const ok=OB.rows.filter(r=>!r.err);
+  modal(`<h2>Import opening balances</h2><div class="small muted">One Excel or CSV file with the balances on the start date: bank and cash accounts, and what the company owes each supplier. Columns: Type (Bank, Cash or Supplier), Name, Currency, Amount, Date, Bank, Note.</div>
+  <div class="flex wrap" style="margin:10px 0"><input class="ctl" type="file" id="obfile" accept=".csv,.xlsx" onchange="obRead()"><button class="btn sm" onclick="obTemplate()">Download the template</button></div>
+  ${OB.note?`<div class="infobox small">${esc(OB.note)}</div>`:''}
+  ${OB.rows.length?`<div class="tblwrap" style="max-height:45vh;overflow:auto"><table class="mini"><thead><tr><th>Type</th><th>Name</th><th>Amount</th><th>Date</th><th>Result</th></tr></thead><tbody>${OB.rows.map(r=>`<tr><td>${esc(r.type)}</td><td data-no-tr>${esc(r.name)}</td><td class="nowrap">${r.amount!=null&&!isNaN(r.amount)?money(r.amount,r.currency):'—'}</td><td class="nowrap">${r.date?fmtDay(r.date):''}</td><td class="small ${r.err?'red':'green'}">${esc(r.err||r.what)}</td></tr>`).join('')}</tbody></table></div>`:''}
+  <div class="flex" style="justify-content:flex-end;margin-top:12px"><button class="btn" onclick="closeModal()">Cancel</button>${ok.length?`<button class="btn primary" id="obGo" onclick="obSave()">Import ${ok.length} line(s)</button>`:''}</div>`,'780px')}
+async function obRead(){const f=$('#obfile')&&$('#obfile').files[0];if(!f)return;const ext=(f.name.split('.').pop()||'').toLowerCase();let rows=null;
+  try{const buf=await f.arrayBuffer();rows=ext==='xlsx'?await parseXlsx(buf):parseCsv(new TextDecoder().decode(buf))}catch(e){rows=null}
+  if(!rows){OB.rows=[];OB.note='The file could not be read. Save it as .xlsx or CSV and try again.';return renderOpening()}
+  const h=(rows[0]||[]).map(x=>String(x??'').trim().toLowerCase()),col=re=>h.findIndex(x=>re.test(x)),c={type:col(/^type|النوع/),name:col(/^name|الاسم/),cur:col(/^cur|العملة/),amt:col(/^amount|المبلغ|الرصيد/),date:col(/^date|التاريخ/),bank:col(/^bank|البنك/),note:col(/^note|ملاحظ/)};
+  if(c.type<0||c.name<0||c.amt<0){OB.rows=[];OB.note='The first row must hold the column titles: Type, Name, Currency, Amount, Date.';return renderOpening()}
+  const v=(r,i)=>i>=0?String(r[i]??'').trim():'',u=me(),canSup=u.isAdmin||u.canManageCatalog,seen=new Set();
+  OB.note='';OB.rows=rows.slice(1).filter(r=>r.some(x=>String(x??'').trim())).map(r=>{const t=v(r,c.type).toLowerCase(),type=/bank|بنك/.test(t)?'Bank':/cash|خزن|نقد/.test(t)?'Cash':/supp|مورد/.test(t)?'Supplier':/cust|عميل/.test(t)?'Customer':v(r,c.type);
+    const o={type,name:v(r,c.name).replace(/\s+/g,' '),currency:(v(r,c.cur)||'EGP').toUpperCase(),amount:parseNum(v(r,c.amt)),date:parseDateAny(v(r,c.date))||todayStr(),bank:v(r,c.bank),note:v(r,c.note)};
+    const sup=type==='Supplier'&&S.suppliers.find(s=>s.name.toLowerCase()===o.name.toLowerCase()),acc=S.fin.accounts.find(a=>a.name.toLowerCase()===o.name.toLowerCase()&&a.currency===o.currency),key=type+'|'+o.name.toLowerCase()+'|'+o.currency;
+    o.err=!o.name?'Name is missing':o.amount==null||isNaN(o.amount)?'Amount is not a number':!CURRENCIES.includes(o.currency)?'Unknown currency':type==='Customer'?'Customer balances are not part of this import yet':!['Bank','Cash','Supplier'].includes(type)?'Type must be Bank, Cash or Supplier':
+      type==='Supplier'&&!(o.amount>0)?'A supplier amount must be more than 0':type==='Supplier'&&!fp(u,'recSupPay')?'You can’t record supplier payments':type==='Supplier'&&!sup&&!canSup?'Supplier not in the list: an Admin adds it first':seen.has(key)?'Repeated in this file':'';
+    seen.add(key);if(!o.err)o.what=type==='Supplier'?(sup?'Obligation for this supplier':'New supplier and obligation'):(acc?'Updates the opening balance':'New account');return o});
+  renderOpening()}
+function obSave(){const u=me();if(!fp(u,'manageBank'))return deny();const ok=OB.rows.filter(r=>!r.err),now=Date.now();
+  ok.forEach(r=>{if(r.type==='Supplier'){let s=S.suppliers.find(x=>x.name.toLowerCase()===r.name.toLowerCase());if(!s)s=mkSupplier(r.name,{cats:[],p:'Ad-hoc'},u.id,now,'Supplier created from the opening balances');
+      const pb={id:finSeq('pb','PB'),supplierId:s.id,rid:null,sid:null,source:'Opening balance',amount:r2(r.amount),currency:r.currency,dueDate:r.date,invoiceNo:'',desc:r.note||'Opening balance',docs:[],status:'Open',createdBy:u.id,createdAt:now,history:[]};
+      S.fin.payables.push(pb);fAudit('Supplier obligation recorded',{ref:pb.id,new:`${pb.id} ${s.name}: ${money(pb.amount,pb.currency)} (Opening balance)`})}
+    else{let a=S.fin.accounts.find(x=>x.name.toLowerCase()===r.name.toLowerCase()&&x.currency===r.currency);const old=a?JSON.stringify({opening:a.opening,openingDate:a.openingDate}):'';
+      if(a){a.opening=r2(r.amount);a.openingDate=r.date;if(r.bank)a.bank=r.bank;delete a.demo}
+      else{a={id:uid('acc'),name:r.name,type:r.type==='Cash'?'cash':'bank',bank:r.bank,currency:r.currency,opening:r2(r.amount),openingDate:r.date,active:true,users:[],createdAt:now,createdBy:u.id,stmtBalance:null};S.fin.accounts.push(a)}
+      fAudit(old?'Bank account changed':'Bank account created',{ref:a.id,old,new:`${a.name} · opening ${money(a.opening,a.currency)} on ${a.openingDate}`})}});
+  closeModal();finCommit();toast(`${ok.length} opening balance(s) imported`)}
+/* the import sits next to "+ Add account" on Bank & Cash */
+function obButton(){const h=location.hash.slice(1);if(h!=='fin-bank'||!fp(me(),'manageBank')||$('#obOpen'))return;const b=[...document.querySelectorAll('#view button')].find(x=>(x.getAttribute('onclick')||'').includes('openAccount('));if(b)b.insertAdjacentHTML('beforebegin','<button class="btn" id="obOpen" onclick="openOpening()">Import opening balances</button> ')}
+route=(function(o){return function(){o();obButton()}})(route);
+/* ---------- clearing the sample data (signed-in system only) ---------- */
+admCompany=(function(o){return function(){const h=o();if(!AUTH||!me().isAdmin)return h;
+  return h+`<section class="card ad-sec pm-clear" id="clearCard"><h3>Start real use</h3><div class="small">Removes the sample records in one step: requests, customers, suppliers, hotels, finance records, notifications, HR records and the sample people.</div><div class="small muted" style="margin-top:4px">It keeps the settings, the Admin, people who already have a sign-in account, airlines, service types and the website tours. It can’t be undone.</div><button class="btn danger" style="margin-top:10px" onclick="openClearSample()">Clear the sample data…</button></section>`}})(admCompany);
+function openClearSample(){if(!AUTH||!me().isAdmin)return deny();
+  modal(`<h2>Clear the sample data?</h2><div class="small">Everything listed on the card is removed for everyone, at once. It can’t be undone.</div>
+  <div class="fgrid" style="margin-top:10px">${fld('Your password',`<input class="ctl" type="password" id="clPw" autocomplete="current-password">`,{req:true,span:2})}${fld('Type CLEAR to confirm',`<input class="ctl" id="clOk" autocomplete="off" data-no-tr>`,{req:true,span:2})}</div>
+  <div class="flex" style="justify-content:flex-end;margin-top:12px"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn danger" id="clGo" onclick="clearSample()">Clear the sample data</button></div>`,'520px')}
+async function clearSample(){const pw=v$('clPw'),ok=(v$('clOk')||'').trim();if(ok!=='CLEAR')return deny('Type CLEAR to confirm');if(!pw)return deny('Enter your password');
+  const b=$('#clGo');if(b)b.disabled=true;let r;try{r=await fetch('/api/data/clear',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw,confirm:'CLEAR'})})}catch(e){if(b)b.disabled=false;return deny('The connection failed. Nothing was removed.')}
+  if(!r.ok){if(b)b.disabled=false;return deny(r.status===403?'Wrong password. Nothing was removed.':r.status===429?'Too many attempts. Please wait a few minutes.':'Nothing was removed. Please try again.')}
+  closeModal();toast('Sample data cleared. Reloading…');setTimeout(()=>location.reload(),900)}
 /* the server's data is compared from here on: every section above has run its migration */
 if(AUTH){render();NET.start()}
 </script>

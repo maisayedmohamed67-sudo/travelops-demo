@@ -396,3 +396,18 @@ test('large files arrive in parts; files open for those who see the record', asy
   await no(files.get(store, user('e3'), 'f1'), 'not_found');
   await no(files.add(store, user('e2'), { id: 'f2', name: 'x.exe', data: chunk(0) }));
 });
+
+test('clearing the sample data keeps settings, the Admin and people with an account', async () => {
+  const { store, no } = await boot();
+  await no(data.clearSample(store, user('e2'), []), 'not_allowed');
+  const before = (await store.loadDocs()).docs.filter(d => !d.gone);
+  await data.clearSample(store, user('e1'), ['e3']);
+  const after = (await store.loadDocs()).docs.filter(d => !d.gone);
+  for (const c of data.SAMPLE_LISTS) assert.equal(after.filter(d => d.c === c).length, 0, c);
+  const emps = after.filter(d => d.c === 'employees').map(d => d.id).sort();
+  assert.ok(emps.includes('e1') && emps.includes('e3'), 'the Admin and the person with an account stay');
+  assert.ok(emps.length < before.filter(d => d.c === 'employees').length, 'sample people are removed');
+  const st = after.find(d => d.c === 'single' && d.id === 'settings');
+  assert.ok(st, 'settings stay');
+  Object.values(st.body.pricingByCat || {}).forEach(l => l.forEach(id => assert.ok(emps.includes(id), 'pricing lists only name people who stay')));
+});
