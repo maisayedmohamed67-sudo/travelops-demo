@@ -44,8 +44,8 @@
 </main>
 <script>
 const T={
- ar:{other:'English',back:'رجوع للنظام',h:'حسابات الموظفين',name:'الاسم',email:'الإيميل',emp:'كود الموظف (زي e2)',admin:'Admin',add:'إضافة حساب',link:'رابط التفعيل: يتبعت للموظف لوحده، وصالح 48 ساعة ولمرة واحدة',heads:['الاسم','الإيميل','الكود','الحالة',''],on:'مفعّل',wait:'في انتظار التفعيل',off:'موقوف',invite:'رابط جديد',stop:'إيقاف',start:'تشغيل',ok:'تم',e:{duplicate:'الإيميل أو الكود موجود قبل كده.',bad_email:'الإيميل غير صحيح.',bad_input:'الاسم أو الكود غير صحيح.',not_yourself:'مينفعش توقف حسابك.',other:'حصل خطأ.'}},
- en:{other:'العربية',back:'Back to the system',h:'Employee accounts',name:'Name',email:'Email',emp:'Employee code (like e2)',admin:'Admin',add:'Add account',link:'Activation link: send it to this employee only. Valid for 48 hours, one use',heads:['Name','Email','Code','Status',''],on:'Active',wait:'Waiting for activation',off:'Stopped',invite:'New link',stop:'Stop',start:'Start',ok:'Done',e:{duplicate:'This email or code already exists.',bad_email:'The email is not valid.',bad_input:'The name or code is not valid.',not_yourself:'You cannot stop your own account.',other:'Something went wrong.'}}};
+ ar:{other:'English',back:'رجوع للنظام',h:'حسابات الموظفين',name:'الاسم',email:'الإيميل',emp:'كود الموظف (زي e2)',admin:'Admin',add:'إضافة حساب',link:'رابط التفعيل: يتبعت للموظف لوحده، وصالح 48 ساعة ولمرة واحدة',heads:['الاسم','الإيميل','الكود','الحالة',''],on:'مفعّل',wait:'في انتظار التفعيل',off:'موقوف',invite:'رابط جديد',stop:'إيقاف',start:'تشغيل',edit:'تعديل',newEmail:'الإيميل الجديد',newName:'الاسم',ok:'تم',e:{duplicate:'الإيميل أو الكود موجود قبل كده.',bad_email:'الإيميل غير صحيح.',bad_input:'الاسم أو الكود غير صحيح.',not_yourself:'مينفعش توقف حسابك.',other:'حصل خطأ.'}},
+ en:{other:'العربية',back:'Back to the system',h:'Employee accounts',name:'Name',email:'Email',emp:'Employee code (like e2)',admin:'Admin',add:'Add account',link:'Activation link: send it to this employee only. Valid for 48 hours, one use',heads:['Name','Email','Code','Status',''],on:'Active',wait:'Waiting for activation',off:'Stopped',invite:'New link',stop:'Stop',start:'Start',edit:'Edit',newEmail:'New email',newName:'Name',ok:'Done',e:{duplicate:'This email or code already exists.',bad_email:'The email is not valid.',bad_input:'The name or code is not valid.',not_yourself:'You cannot stop your own account.',other:'Something went wrong.'}}};
 const $=id=>document.getElementById(id);
 let lang='ar',users=[];try{lang=localStorage.getItem('travelops-lang')==='en'?'en':'ar'}catch(e){}
 async function call(url,body){
@@ -64,6 +64,7 @@ function draw(){
   $('rows').replaceChildren(...users.map(u=>{
     const tr=document.createElement('tr');cell(tr,u.name+(u.isAdmin?' · Admin':''));cell(tr,u.email);cell(tr,u.empId);cell(tr,!u.active?t.off:u.activated?t.on:t.wait);
     const td=cell(tr,'');const b=(label,fn)=>{const x=document.createElement('button');x.type='button';x.textContent=label;x.onclick=()=>act(fn);td.append(x,' ')};
+    b(t.edit,()=>{const em=prompt(t.newEmail,u.email);if(em===null)return {};const nm=prompt(t.newName,u.name);if(nm===null)return {};return call('/api/users/edit',{id:u.id,email:em.trim(),name:nm.trim()})});
     if(u.active)b(t.invite,()=>call('/api/users/invite',{id:u.id}));
     b(u.active?t.stop:t.start,()=>call('/api/users/active',{id:u.id,active:!u.active}));
     return tr}));

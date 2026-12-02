@@ -157,3 +157,14 @@ test('the sign-in and accounts pages use only elements and texts they have', () 
     for (const m of html.matchAll(/\bt\.([a-zA-Z]\w*)/g)) assert.ok(m[1] in T.ar, f + ': ' + m[1]);
   }
 });
+test('the Admin changes an account email and name; the new email signs in', async t => {
+  const { post, setup } = await boot(t);
+  const admin = await setup();
+  await post('/api/users', { empId: 'e2', email: 'omar@company.example', name: 'Omar' }, admin);
+  assert.equal((await post('/api/users/edit', { id: 1, email: 'x@company.example', name: 'X' })).status, 401, 'signed out');
+  assert.equal((await post('/api/users/edit', { id: 1, email: 'not an email', name: 'A' }, admin)).status, 400);
+  assert.equal((await post('/api/users/edit', { id: 1, email: 'omar@company.example', name: 'A' }, admin)).status, 409, 'an email used by another account');
+  assert.equal((await post('/api/users/edit', { id: 1, email: 'Real.Admin@company.example', name: 'Real Admin' }, admin)).status, 200);
+  assert.equal((await post('/api/login', { email: 'real.admin@company.example', password: PW })).status, 200, 'signs in with the new email');
+  assert.equal((await post('/api/login', { email: 'nadia.farouk@company.example', password: PW })).status, 401, 'the old email no longer works');
+});
