@@ -107,8 +107,13 @@ test('text from visitors is cleaned', async t => {
   assert.ok(d.thread[0].body.length < 3400);
 });
 
-test('every illustration is used and drawn', () => {
-  for (const x of tours) assert.match(pages.route('/tours/' + x.id, new URLSearchParams(), 'https://x').html, /<svg viewBox="0 0 400 300"/);
+test('every tour, picture type and destination has a photo, and every page has its own address', () => {
+  const { KINDS } = require('../site/scenes'), { scenePhoto, destPhotos } = require('../site/photos'), { dest } = require('../site/content');
+  for (const k of KINDS) assert.ok(scenePhoto(k).startsWith('https://images.unsplash.com/photo-'), k);
+  for (const d of Object.keys(dest)) assert.ok(destPhotos(d).length >= 2, d);
+  for (const x of tours) assert.ok(pages.route('/tours/' + x.id, new URLSearchParams(), 'https://x').html.includes('https://images.unsplash.com/photo-'), x.id);
+  for (const p of ['/destinations', '/destinations/luxor', '/contact', '/ar/contact']) assert.equal(pages.route(p, new URLSearchParams(), 'https://x').status, 200, p);
+  assert.equal(pages.route('/destinations/mars', new URLSearchParams(), 'https://x').status, 404);
 });
 
 const TOUR = { id: 'new-tour', kind: 'day', days: 1, price: 99, scene: 'pyramids', dests: ['cairo'], title: ['New tour', 'رحلة جديدة'], plan: [['giza']] };
