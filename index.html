@@ -3954,6 +3954,7 @@ if(AUTH){S.settings.currentUser=AUTH.empId;const w=document.querySelector('.who'
   w.innerHTML=`<details class="umenu" id="umenu"><summary class="btn sm" aria-label="Account menu"><span class="un" data-no-tr>${esc(AUTH.name)}</span> ▾</summary><div class="umenu-list" role="menu">
     <button role="menuitem" data-no-tr onclick="setUiLang(UI_LANG==='ar'?'en':'ar')">${window.UI_LANG==='ar'?'English':'العربية'}</button>
     ${AUTH.isAdmin?'<a role="menuitem" href="/accounts">Accounts</a><button role="menuitem" onclick="umenuClose();go(\'admin\')">Admin & Permissions</button>':''}
+    <button role="menuitem" onclick="openMyPass()">Change my password</button>
     <button role="menuitem" onclick="signOut()">Sign out</button></div></details><select id="who" hidden></select>`;
   document.addEventListener('click',e=>{const m=$('#umenu');if(m&&m.open&&!m.contains(e.target))m.open=false});
   document.addEventListener('keydown',e=>{const m=$('#umenu');if(e.key==='Escape'&&m&&m.open){m.open=false;m.querySelector('summary').focus()}})}
@@ -6198,13 +6199,20 @@ async function clearSample(){const pw=v$('clPw'),ok=(v$('clOk')||'').trim();if(o
 const ACCT={list:null,at:0,link:{},busy:false};
 async function acctCall(url,body){let r;try{r=await fetch(url,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})}catch(e){throw new Error('net')}
   if(r.status===401){location.replace('/login');throw new Error('signed_out')}let d={};try{d=await r.json()}catch(e){}if(!r.ok)throw new Error(d.error||'other');return d}
-const ACCT_ERR={duplicate:'This email already has an account.',bad_email:'Enter a valid sign-in email.',bad_input:'The name or employee code is not valid.',not_yourself:'You cannot stop your own account.',net:'The connection failed. Please try again.',other:'Something went wrong. Please try again.'};
+const ACCT_ERR={duplicate:'This email already has an account.',bad_email:'Enter a valid sign-in email.',bad_input:'The name or employee code is not valid.',not_yourself:'Not for your own account.',password_short:'The password needs at least 10 characters.',password_long:'The password is too long.',password_weak:'Choose a less simple password.',bad_login:'Your current password is not right.',too_many:'Too many tries. Please wait a minute.',net:'The connection failed. Please try again.',other:'Something went wrong. Please try again.'};
 async function acctLoad(force){if(!AUTH||!me().isAdmin)return;if(ACCT.list&&!force&&Date.now()-ACCT.at<60000)return;try{ACCT.list=(await acctCall('/api/users')).users;ACCT.at=Date.now()}catch(e){ACCT.list=ACCT.list||[]}}
 const acctT=s=>window.UI_LANG==='ar'&&window.__tr&&window.__tr(s)||s;
 const acctOf=id=>(ACCT.list||[]).find(a=>a.empId===id);
 async function acctDo(id,fn,okMsg){if(ACCT.busy)return;ACCT.busy=true;try{const d=await fn();if(d&&d.link)ACCT.link[id]=location.origin+d.link;await acctLoad(true);toast(okMsg)}catch(e){deny(ACCT_ERR[e.message]||ACCT_ERR.other)}ACCT.busy=false;render()}
-function acctCreate(id){const e=emp(id);if(!e||!AUTH||!me().isAdmin)return deny();const em=(v$('acEmail')||e.email||'').trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))return deny('Enter a valid sign-in email');
-  if(e.email!==em){e.email=em;save()}acctDo(id,()=>acctCall('/api/users',{name:e.name,email:em,empId:id,isAdmin:!!e.isAdmin}),'Account created — send the activation link')}
+/* a password box with Show and Suggest (a random 14-character password, shown so the Admin can pass it on) */
+const pwVal=sel=>{const i=$(sel);return i?i.value:''};
+function pwBox(idA,ph){return`<div class="flex"><input class="ctl" id="${idA}" type="password" autocomplete="new-password" dir="ltr" data-no-tr placeholder="${ph||''}"><button class="btn" type="button" onclick="pwShow('${idA}')">Show</button><button class="btn" type="button" onclick="pwSuggest('${idA}')">Suggest</button></div>`}
+function pwShow(idA){const i=$('#'+idA);if(i)i.type=i.type==='password'?'text':'password'}
+function pwSuggest(idA){const i=$('#'+idA);if(!i)return;const c='abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789',r=new Uint32Array(14);crypto.getRandomValues(r);i.value=[...r].map(x=>c[x%c.length]).join('');i.type='text'}
+function acctCreate(id,passArg){const e=emp(id);if(!e||!AUTH||!me().isAdmin)return deny();const em=(v$('acEmail')||e.email||'').trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))return deny('Enter a valid sign-in email');
+  const pass=passArg!==undefined?passArg:pwVal('#acPass');if(pass&&pass.length<10)return deny(ACCT_ERR.password_short);
+  if(e.email!==em){e.email=em;save()}acctDo(id,()=>acctCall('/api/users',{name:e.name,email:em,empId:id,isAdmin:!!e.isAdmin,...(pass?{password:pass}:{})}),pass?'Account created — they can sign in now with this email and password':'Account created — send the activation link')}
+function acctSetPass(id){const a=acctOf(id),p=pwVal('#acNewPass');if(!a)return;if(p.length<10)return deny(ACCT_ERR.password_short);acctDo(id,()=>acctCall('/api/users/password',{id:a.id,password:p}),'New password saved — they sign in with it from now on')}
 function acctInvite(id){const a=acctOf(id);if(a)acctDo(id,()=>acctCall('/api/users/invite',{id:a.id}),'New activation link ready')}
 function acctEmail(id){const a=acctOf(id),em=(v$('acEmail')||'').trim().toLowerCase();if(!a)return;if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))return deny('Enter a valid sign-in email');if(em===a.email)return toast('No change');acctDo(id,()=>acctCall('/api/users/edit',{id:a.id,email:em,name:emp(id).name}),'Sign-in email changed')}
 function acctActive(id,on){const a=acctOf(id);if(!a)return;if(!on&&!confirm(acctT('Stop this account? The person is signed out at once and can’t sign in until you start it again.')))return;acctDo(id,()=>acctCall('/api/users/active',{id:a.id,active:on}),on?'Account started':'Account stopped')}
@@ -6216,11 +6224,14 @@ function acctCard(id){const e=emp(id),a=acctOf(id),lk=ACCT.link[id];
     <div class="flex" style="margin-top:6px"><input class="ctl" id="acLink" readonly dir="ltr" data-no-tr value="${esc(lk)}" onclick="this.select()"><button class="btn" onclick="acctCopy('${id}')">Copy</button></div></div>`:'';
   const body=!a?`<div class="small">No sign-in account yet, so this person can’t open the system.</div>
     <div class="fgrid" style="margin-top:10px">${fld('Sign-in email',`<input class="ctl" id="acEmail" dir="ltr" data-no-tr value="${esc(e.email||'')}" placeholder="name@company.com">`,{span:2})}</div>
-    <div class="small muted">They choose their own password from the activation link.</div>${e.isAdmin?'<div class="small muted">This person is an Admin, so the account gets Admin rights.</div>':''}
+    <div class="fgrid">${fld('Password',pwBox('acPass','At least 10 characters'),{span:2})}</div>
+    <div class="small muted">Give them the email and password yourself, in person or by phone. Leave the password empty to get an activation link instead, so they choose their own.</div>${e.isAdmin?'<div class="small muted">This person is an Admin, so the account gets Admin rights.</div>':''}
     <button class="btn primary" id="acGo" style="margin-top:10px" onclick="acctCreate('${id}')">Create sign-in account</button>`
    :`<div class="flex" style="gap:10px;align-items:center"><b>Status</b> ${st}</div>
     <div class="fgrid" style="margin-top:10px">${fld('Sign-in email',`<div class="flex"><input class="ctl" id="acEmail" dir="ltr" data-no-tr value="${esc(a.email)}"><button class="btn" onclick="acctEmail('${id}')">Save</button></div>`,{span:2})}</div>
-    <div class="flex" style="margin-top:6px;flex-wrap:wrap">${a.active?`<button class="btn primary" onclick="acctInvite('${id}')">${a.activated?'Send a new link (forgot password)':'New activation link'}</button>`:''}
+    ${a.empId===AUTH.empId?'<div class="small muted">To change your own password, use “Change my password” in your account menu at the top.</div>':`<div class="fgrid">${fld('New password',`${pwBox('acNewPass','At least 10 characters')}<button class="btn primary" style="margin-top:6px" onclick="acctSetPass('${id}')">Set password</button>`,{span:2})}</div>
+    <div class="small muted">Setting a password signs them out everywhere; they sign in again with the new one.</div>`}
+    <div class="flex" style="margin-top:10px;flex-wrap:wrap">${a.active?`<button class="btn" onclick="acctInvite('${id}')">${a.activated?'Send a link instead (they choose the password)':'New activation link'}</button>`:''}
     ${a.empId===AUTH.empId?'':a.active?`<button class="btn danger" onclick="acctActive('${id}',false)">Stop account</button>`:`<button class="btn" onclick="acctActive('${id}',true)">Start account</button>`}</div>`;
   return`<section class="card ad-sec" id="epAcct" data-pt="acct"><h3>Sign-in account</h3>${body}${linkBox}</section>`}
 renderEmpPage=(function(o){return function(id){o(id);if(!AUTH||!me().isAdmin)return;const e=emp(id),m=$('.ad-main');if(!e||!m)return;
@@ -6232,9 +6243,18 @@ renderEmpPage=(function(o){return function(id){o(id);if(!AUTH||!me().isAdmin)ret
     if(on){[...m.children].forEach(s=>{if(s.dataset&&s.dataset.pt&&s!==sec)s.classList.add('pm-hide')});tabs.querySelectorAll('button').forEach(b=>{if(b.id!=='acTab'){b.classList.remove('on');b.setAttribute('aria-selected','false')}})}
     else sec.classList.add('pm-hide')}}})(renderEmpPage);
 /* "Add employee" can create the sign-in account at the same time */
-openAddEmp=(function(o){return function(){o();if(!AUTH)return;const ib=document.querySelector('#modal .infobox');if(ib)ib.outerHTML=`<label class="flex small" style="margin-top:10px"><input type="checkbox" id="neAcct" style="width:auto" checked> Also create their sign-in account (uses the work email) — you get the activation link on their page</label>`}})(openAddEmp);
-addEmployee=(function(o){return function(){const want=AUTH&&$('#neAcct')&&$('#neAcct').checked,em=(v$('neEmail')||'').trim();if(want&&!em)return deny('Enter the work email to create the sign-in account, or untick the box');
-  const before=new Set(S.employees.map(e=>e.id));o();const n=S.employees.find(e=>!before.has(e.id));if(!n||!want)return;EMPT[n.id]='acct';acctLoad(true).then(()=>acctCreate(n.id))}})(addEmployee);
+openAddEmp=(function(o){return function(){o();if(!AUTH)return;const ib=document.querySelector('#modal .infobox');if(ib)ib.outerHTML=`<label class="flex small" style="margin-top:10px"><input type="checkbox" id="neAcct" style="width:auto" checked onchange="$('#nePassRow').hidden=!this.checked"> Also create their sign-in account with the work email</label>
+    <div id="nePassRow" class="fgrid" style="margin-top:6px">${fld('Password for signing in',pwBox('nePass','At least 10 characters'),{span:2})}<div class="small muted" style="grid-column:1/-1">Leave it empty to get an activation link instead, so they choose their own.</div></div>`}})(openAddEmp);
+addEmployee=(function(o){return function(){const want=AUTH&&$('#neAcct')&&$('#neAcct').checked,em=(v$('neEmail')||'').trim(),pass=pwVal('#nePass');if(want&&!em)return deny('Enter the work email to create the sign-in account, or untick the box');
+  if(want&&pass&&pass.length<10)return deny(ACCT_ERR.password_short);
+  const before=new Set(S.employees.map(e=>e.id));o();const n=S.employees.find(e=>!before.has(e.id));if(!n||!want)return;EMPT[n.id]='acct';acctLoad(true).then(()=>acctCreate(n.id,pass))}})(addEmployee);
+/* everyone signed in can change their own password from the account menu */
+function openMyPass(){if(!AUTH)return;if(typeof umenuClose==='function')umenuClose();
+  modal(`<h2>Change my password</h2><div class="fgrid" style="margin-top:10px">${fld('Current password',`<input class="ctl" id="mpOld" type="password" autocomplete="current-password" dir="ltr" data-no-tr>`,{req:true,span:2})}${fld('New password',`<input class="ctl" id="mpNew" type="password" autocomplete="new-password" dir="ltr" data-no-tr placeholder="At least 10 characters">`,{req:true,span:2})}${fld('New password again',`<input class="ctl" id="mpNew2" type="password" autocomplete="new-password" dir="ltr" data-no-tr>`,{req:true,span:2})}</div>
+  <div class="small muted">You stay signed in here; other devices are signed out.</div>
+  <div class="flex" style="justify-content:flex-end;margin-top:12px"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" id="mpGo" onclick="saveMyPass()">Change password</button></div>`,'480px')}
+async function saveMyPass(){const o=pwVal('#mpOld'),n=pwVal('#mpNew'),n2=pwVal('#mpNew2');if(!o)return deny('Enter your current password');if(n.length<10)return deny(ACCT_ERR.password_short);if(n!==n2)return deny('The two new passwords are not the same');
+  const b=$('#mpGo');if(b)b.disabled=true;try{await acctCall('/api/password',{current:o,password:n});closeModal();toast('Password changed')}catch(e){if(b)b.disabled=false;deny(ACCT_ERR[e.message]||ACCT_ERR.other)}}
 /* the server's data is compared from here on: every section above has run its migration */
 if(AUTH){render();NET.start()}
 </script>

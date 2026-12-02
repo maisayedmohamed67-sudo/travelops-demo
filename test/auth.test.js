@@ -137,6 +137,38 @@ test('a new link resets the password and ends old sessions', async t => {
   assert.equal((await post('/api/login', { email: 'admin@company.example', password: PW })).status, 401);
 });
 
+test('the Admin creates an account with a password, and sets a new one later', async t => {
+  const { post, get, sid, setup } = await boot(t);
+  const admin = await setup();
+  assert.equal((await post('/api/users', { empId: 'e2', email: 'omar@company.example', name: 'Omar', password: 'short' }, admin)).status, 400);
+  assert.equal((await (await get('/api/users', admin)).json()).users.length, 1, 'a refused password creates nothing');
+  const made = await (await post('/api/users', { empId: 'e2', email: 'omar@company.example', name: 'Omar', password: 'first password 1' }, admin)).json();
+  assert.equal(made.link, undefined);
+  assert.equal(made.user.activated, true);
+  const omar = sid(await post('/api/login', { email: 'omar@company.example', password: 'first password 1' }));
+  assert.ok(omar);
+  assert.equal((await post('/api/users/password', { id: 2, password: 'another password' }, omar)).status, 403, 'only the Admin');
+  assert.equal((await post('/api/users/password', { id: 1, password: 'another password' }, admin)).status, 400, 'not the Admin\'s own');
+  assert.equal((await post('/api/users/password', { id: 2, password: 'tiny' }, admin)).status, 400);
+  assert.equal((await post('/api/users/password', { id: 2, password: 'second password 2' }, admin)).status, 200);
+  assert.equal((await get('/app', omar)).status, 302, 'old sessions end');
+  assert.equal((await post('/api/login', { email: 'omar@company.example', password: 'first password 1' })).status, 401);
+  assert.equal((await post('/api/login', { email: 'omar@company.example', password: 'second password 2' })).status, 200);
+});
+
+test('a signed-in person changes their own password with the current one', async t => {
+  const { post, get, sid, setup } = await boot(t);
+  const s = await setup();
+  assert.equal((await post('/api/password', { current: PW, password: 'my new password' })).status, 401);
+  assert.equal((await post('/api/password', { current: 'wrong one', password: 'my new password' }, s)).status, 403);
+  assert.equal((await post('/api/password', { current: PW, password: 'short' }, s)).status, 400);
+  const r = await post('/api/password', { current: PW, password: 'my new password' }, s);
+  assert.equal(r.status, 200);
+  assert.equal((await get('/app', s)).status, 302, 'the old session ends');
+  assert.equal((await get('/app', sid(r))).status, 200, 'a fresh session goes on');
+  assert.equal((await post('/api/login', { email: 'admin@company.example', password: 'my new password' })).status, 200);
+});
+
 test('expired sessions and oversized bodies are refused', async t => {
   const { post, get, store } = await boot(t);
   const { hashToken } = require('../lib/auth');
