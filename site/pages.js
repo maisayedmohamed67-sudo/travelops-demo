@@ -37,9 +37,26 @@ const W = {
   formBtn: ['Open the trip form', 'افتح نموذج الرحلة'], stats: [['since', 'منذ'], ['licence', 'ترخيص'], ['tours', 'رحلة'], ['regions', 'مناطق']],
   dTours: ['Tours in', 'رحلات في'], none: ['No tours here yet. Tell us what you want and we plan it.', 'لا توجد رحلات هنا بعد. قل لنا ما تريد ونخطط لك.'],
   dl: { cairo: ['Pyramids, museums and the old city', 'الأهرامات والمتاحف والقاهرة القديمة'], alexandria: ['The Mediterranean and Greco-Roman history', 'البحر المتوسط والتاريخ اليوناني الروماني'], luxor: ['Temples, tombs and the West Bank', 'المعابد والمقابر والبر الغربي'], aswan: ['Nubian villages, feluccas and Philae', 'القرى النوبية والفلوكة ومعبد فيلة'], abusimbel: ['The great temples of Ramesses II', 'معابد رمسيس الثاني العظيمة'], redsea: ['Coral reefs and long sunny beaches', 'الشعاب المرجانية والشواطئ المشمسة'] },
-  prev: ['Previous', 'السابق'], next: ['Next', 'التالي'], close: ['Close', 'إغلاق'], openMenu: ['Open menu', 'فتح القائمة']
+  prev: ['Previous', 'السابق'], next: ['Next', 'التالي'], close: ['Close', 'إغلاق'], openMenu: ['Open menu', 'فتح القائمة'],
+  svcGet: ['What you get', 'ما تحصل عليه'], svcAsk: ['Ask for this service', 'اطلب هذه الخدمة'], svcMore: ['Other services', 'خدمات أخرى'], allSvc: ['All services', 'كل الخدمات'], readMore: ['Read more', 'اقرأ المزيد'],
+  svcWho: ['For travellers, agencies and companies. Tell us the dates and the number of people, and we reply with a clear quote.', 'للمسافرين والوكالات والشركات. أخبرنا بالمواعيد وعدد الأفراد، ونرد عليك بعرض سعر واضح.'],
+  kPrice: ['Clear prices', 'أسعار واضحة'], priceT: ['A trip for every schedule', 'رحلة تناسب كل جدول'], priceP: ['Starting prices per person. Your quote confirms the final price and what it includes.', 'أسعار البداية للفرد. عرض السعر يؤكد السعر النهائي وما يشمله.'],
+  perPerson: ['/ person', '/ للفرد'], fromWord: ['from', 'من'], hours: ['About 4 to 5 hours', 'حوالي 4 إلى 5 ساعات'], fullDay: ['A full day', 'يوم كامل'], hotels: ['Hotels on the route', 'الفنادق على المسار'],
+  dayRange: ['days', 'أيام'], complete: ['Most complete', 'الأشمل'], see: ['See the tours', 'شاهد الرحلات'], priceFoot: ['* Every quote is free and you pay only when you confirm.', '* عرض السعر مجاني والدفع فقط عند التأكيد.'],
+  kAdv: ['Travel your way', 'سافر بطريقتك'], advT: ['Discover your next adventure', 'اكتشف مغامرتك القادمة'], advP: ['Coming with family, friends or a group from your company? We plan the route around your people and your time.', 'قادم مع العائلة أو الأصدقاء أو مجموعة من شركتك؟ نخطط المسار حسب أفرادك ووقتك.'],
+  group: ['Group trip', 'رحلة مجموعة'], priv: ['Private trip', 'رحلة خاصة'], groupP: ['Companies, schools and friends', 'شركات ومدارس وأصدقاء'], privP: ['Just you, at your pace', 'أنت فقط، على راحتك']
 };
-const svcPhoto = ['felucca', 'pyramids3', 'aswan', 'redsea', 'alexandria2', 'karnak2', 'mosque'];
+// One page per service, in the order of ui.sv. The points need the company's confirmation.
+const SV = [
+  { slug: 'airport', icon: 'guide', photo: 'street', c: '#0f9b8e', pts: [['A person waiting at arrivals with your name', 'شخص في انتظارك في صالة الوصول باسمك'], ['Help with the visa, passports and luggage', 'مساعدة في التأشيرة والجوازات والحقائب'], ['A car and driver at the door', 'سيارة وسائق عند الباب'], ['The same care on the way home', 'نفس الاهتمام في رحلة العودة']] },
+  { slug: 'transport', icon: 'map', photo: 'camels2', c: '#d8a640', pts: [['Cars, vans and buses for any group size', 'سيارات وميكروباصات وأتوبيسات لأي عدد'], ['Airport transfers, city tours and trips between cities', 'انتقالات المطار وجولات المدن والسفر بين المدن'], ['Experienced, licensed drivers', 'سائقون مرخصون وذوو خبرة'], ['By the trip or by the day', 'بالمشوار أو باليوم']] },
+  { slug: 'hotels-cruises', icon: 'boat', photo: 'felucca3', c: '#2d7fb8', pts: [['Hotels in every city on your route', 'فنادق في كل مدينة على مسارك'], ['Nile cruise cabins between Luxor and Aswan', 'كبائن الرحلات النيلية بين الأقصر وأسوان'], ['Booked together with your transfers and tours', 'تُحجز مع انتقالاتك وجولاتك'], ['One quote for the whole trip', 'عرض سعر واحد للرحلة كلها']] },
+  { slug: 'private-jet', icon: 'star', photo: 'balloons', c: '#c4584a', pts: [['Quotes for private flights inside Egypt and abroad', 'عروض أسعار للطيران الخاص داخل مصر وخارجها'], ['Your schedule and your airports', 'مواعيدك ومطاراتك'], ['A car waiting when you land', 'سيارة في انتظارك عند الهبوط']] },
+  { slug: 'events', icon: 'users', photo: 'cairoDomes', c: '#0f9b8e', pts: [['Venues for conferences and meetings', 'قاعات للمؤتمرات والاجتماعات'], ['Incentive trips for teams', 'رحلات تحفيزية لفرق العمل'], ['Group transport, hotels and guides', 'انتقالات وفنادق ومرشدون للمجموعات'], ['One coordinator from start to finish', 'منسق واحد من البداية للنهاية']] }
+];
+// The home page slider: two photos per slide and the place it lights on the map.
+const HERO = [{ k: 'cairo', a: 'camelPyramid', b: 'cairoDomes' }, { k: 'luxor', a: 'balloon', b: 'balloons' }, { k: 'aswan', a: 'felucca3', b: 'aswan' }];
+const EGMAP = require('./egypt-map');
 
 const CSS = `
 :root{--ink:#14181b;--text:#5f6468;--nile:#0f9b8e;--nile2:#0b7f74;--gold:#d8a640;--goldsoft:#f3dba3;--sand:#f6f0e4;--sand2:#efe5d2;--line:#ece4d4;--night:#16262b;--blue:#2d7fb8;--rose:#c4584a;--r:18px;--shadow:0 14px 40px rgba(20,24,27,.10)}
@@ -74,7 +91,7 @@ header.top.solid{background:#fff;box-shadow:0 6px 30px rgba(20,24,27,.08);paddin
 [dir=rtl] .brand small{letter-spacing:0;font-size:.72rem}
 nav.main{margin-inline:auto;display:flex;align-items:center}
 nav.main>a,nav.main .dd>a{position:relative;padding:8px 18px;text-decoration:none;color:var(--ink);font-weight:500;font-size:.95rem;transition:color .25s}
-nav.main>a+a::before,nav.main>*+*::before{content:"";position:absolute;inset-inline-start:-2px;top:50%;width:5px;height:5px;margin-top:-2.5px;border-radius:50%;background:var(--nile)}
+nav.main>a+a::before,nav.main>*+*::before{content:"";position:absolute;inset-inline-start:-2px;top:50%;width:5px;height:5px;margin-top:-2.5px;border-radius:50%;background:var(--gold)}
 nav.main a:hover,nav.main a[aria-current]{color:var(--nile)}
 .dd{position:relative}.dd>a::after{content:"";display:inline-block;width:6px;height:6px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin-inline-start:8px;vertical-align:3px}
 .dd .menu{position:absolute;top:calc(100% + 14px);inset-inline-start:0;min-width:230px;background:#fff;border-radius:14px;box-shadow:var(--shadow);padding:10px;opacity:0;visibility:hidden;transform:translateY(10px);transition:.3s}
@@ -100,7 +117,53 @@ nav.main a:hover,nav.main a[aria-current]{color:var(--nile)}
 .arch{position:absolute;overflow:hidden;border-radius:999px 999px 24px 24px;box-shadow:var(--shadow);background:var(--sand2)}
 .arch img{width:100%;height:100%;object-fit:cover;transition:transform 6s ease}.arch:hover img{transform:scale(1.08)}
 .arch.a{width:58%;height:92%;inset-inline-start:2%;top:0}.arch.b{width:46%;height:70%;inset-inline-end:0;bottom:-6%;border:8px solid #fff}
-.sun{position:absolute;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffe6a6,var(--gold));inset-inline-end:8%;top:2%;opacity:.95;animation:float 7s ease-in-out infinite}
+.hero .map{position:absolute;z-index:0;top:90px;bottom:20px;inset-inline-start:calc(50% - 360px);width:620px;pointer-events:none}
+.hero .map svg{width:100%;height:100%;-webkit-mask-image:linear-gradient(90deg,transparent 5%,#000 50%);mask-image:linear-gradient(90deg,transparent 5%,#000 50%)}
+.hero .map .nile{stroke-dasharray:900;stroke-dashoffset:900;animation:nile 3.2s .3s ease forwards}@keyframes nile{to{stroke-dashoffset:0}}
+.hero .map .pin circle:first-child{transform-box:fill-box;transform-origin:center;transition:transform .5s,fill-opacity .5s}
+.hero .map .pin.on circle:first-child{animation:pulse 1.8s ease-out infinite;fill-opacity:.45}@keyframes pulse{0%{transform:scale(.6)}100%{transform:scale(2.2);fill-opacity:0}}
+.hero .wrap{position:relative;z-index:1}
+.hslide{position:relative;height:580px}
+.hs{position:absolute;inset:0;visibility:hidden;opacity:0;transition:opacity 1.1s ease,visibility 0s 1.1s}
+.hs.on{visibility:visible;opacity:1;transition:opacity 1.1s ease}
+.hs.on .arch img{animation:kb 7s ease-out both}@keyframes kb{from{transform:scale(1.16)}to{transform:scale(1)}}
+.hs .arch.b{opacity:0;transform:translateY(50px);transition:opacity .8s .35s,transform .9s .35s cubic-bezier(.2,.8,.2,1)}
+.hs.on .arch.b{opacity:1;transform:none}
+.hs .cap{position:absolute;z-index:2;inset-inline-start:6%;bottom:16%;display:flex;align-items:center;gap:8px;background:#fff;color:var(--ink);font-weight:700;padding:10px 18px 10px 12px;border-radius:999px;text-decoration:none;box-shadow:var(--shadow);opacity:0;transform:translateX(-30px);transition:opacity .7s .7s,transform .7s .7s}
+[dir=rtl] .hs .cap{transform:translateX(30px);padding:10px 12px 10px 18px}
+.hs.on .cap{opacity:1;transform:none}.hs .cap svg{color:var(--gold)}
+.hctl{position:absolute;z-index:3;bottom:-8px;inset-inline-start:2%;display:flex;align-items:center;gap:14px}
+.hctl .arr{width:46px;height:46px;border-radius:50%;border:0;background:#fff;color:var(--ink);cursor:pointer;display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.12);transition:background .25s,color .25s}
+.hctl .arr:hover{background:var(--nile);color:#fff}[dir=rtl] .hctl .arr svg{transform:scaleX(-1)}
+.hdots{display:flex;gap:8px}.hdots button{width:10px;height:10px;border-radius:99px;border:0;background:rgba(20,24,27,.2);cursor:pointer;padding:0;transition:width .35s,background .35s}
+.hdots button[aria-current]{width:30px;background:var(--nile)}
+.sun{position:absolute;z-index:2;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffe6a6,var(--gold));inset-inline-end:8%;top:2%;opacity:.95;animation:float 7s ease-in-out infinite}
+/* prices (three cards, the middle one raised) */
+.tiers{display:grid;grid-template-columns:repeat(3,1fr);gap:26px;align-items:center}
+.tier{background:var(--sand);border-radius:22px;padding:44px 34px;text-align:center;position:relative;transition:transform .35s,box-shadow .35s}
+.tier:hover{transform:translateY(-6px);box-shadow:var(--shadow)}
+.tier h3{font-size:1.35rem}.tier .pr{margin:18px 0 6px;color:var(--ink);font-weight:800;font-size:2.8rem;line-height:1}.tier .pr small{font-size:.9rem;font-weight:600;color:var(--text)}
+.tier .pr .fr{display:block;font-size:.8rem;font-weight:600;text-transform:uppercase;letter-spacing:.12em;color:var(--text);margin-bottom:6px}
+.tier ul{list-style:none;padding:0;margin:22px 0 28px}.tier li{padding:7px 0;font-size:.94rem}
+.tier.mid{background:var(--gold);padding:62px 34px}.tier.mid :is(h3,.pr,.pr small,.pr .fr,li){color:var(--ink)}.tier.mid .btn{background:var(--ink);box-shadow:none}
+.tier.dark{background:var(--night)}.tier.dark :is(h3,.pr){color:#fff}.tier.dark :is(li,.pr small,.pr .fr){color:#cfd8da}
+.tier .badge{position:absolute;top:18px;inset-inline-end:18px;background:var(--nile);color:#fff;font-size:.72rem;font-weight:700;padding:6px 12px;border-radius:6px;text-transform:uppercase;letter-spacing:.06em}
+.foot-note{text-align:center;font-size:.88rem;margin-top:30px}
+/* next adventure: text and a big arch photo that runs to the edge */
+.adv{display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:center}
+.adv .ph{height:540px;border-radius:999px 0 0 999px;overflow:hidden;margin-inline-end:calc((100vw - min(1220px,92vw)) / -2)}
+[dir=rtl] .adv .ph{border-radius:0 999px 999px 0}
+.adv .ph img{width:100%;height:100%;object-fit:cover}
+.choose{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:30px}
+.choose a{display:flex;gap:14px;align-items:center;padding:18px;border-radius:16px;background:#fff;box-shadow:var(--shadow);text-decoration:none;transition:transform .3s}
+.choose a:hover{transform:translateY(-4px)}.choose .ic{flex:none;width:50px;height:50px;border-radius:14px;display:grid;place-items:center;color:#fff;background:var(--c,var(--nile))}
+.choose b{display:block;color:var(--ink)}.choose small{font-size:.84rem}
+/* service pages */
+.svbox{display:grid;grid-template-columns:1.1fr .9fr;gap:60px;align-items:start}
+.svbox .ph{border-radius:999px 999px 24px 24px;overflow:hidden;height:520px;box-shadow:var(--shadow)}.svbox .ph img{width:100%;height:100%;object-fit:cover}
+.box .more{display:inline-flex;align-items:center;gap:6px;margin-top:10px;font-weight:700;color:var(--c,var(--nile));text-decoration:none}
+.box .more svg{transition:transform .3s}.box:hover .more svg{transform:translateX(5px)}[dir=rtl] .box .more svg{transform:scaleX(-1)}[dir=rtl] .box:hover .more svg{transform:scaleX(-1) translateX(5px)}
+a.box{display:block;text-decoration:none;color:inherit}
 @keyframes float{50%{transform:translateY(-14px)}}
 .search{position:relative;z-index:3;margin-top:34px;background:#fff;border-radius:20px;box-shadow:var(--shadow);display:grid;grid-template-columns:1.7fr 1fr 1fr auto;gap:0;align-items:center;padding:12px;max-width:760px}
 .search label{display:flex;gap:12px;align-items:center;padding:8px 16px;border-inline-end:1px solid var(--line);cursor:pointer}
@@ -163,6 +226,8 @@ nav.main a:hover,nav.main a[aria-current]{color:var(--nile)}
 .svc-card{background:var(--nile);color:#e8f6f4;border-radius:var(--r);padding:34px;min-height:250px;position:relative;overflow:hidden}
 .slide:nth-child(even) .svc-card{background:var(--night)}
 .svc-card h3{color:#fff;margin:14px 0 8px;font-size:1.35rem}.svc-card .num{font:700 3rem/1 Poppins,sans-serif;color:rgba(255,255,255,.14);position:absolute;top:18px;inset-inline-end:24px}
+a.svc-card{display:block;text-decoration:none;height:100%;transition:transform .35s}a.svc-card:hover{transform:translateY(-6px)}
+.svc-card .go{display:inline-flex;align-items:center;gap:6px;margin-top:6px;font-weight:700;color:var(--goldsoft)}[dir=rtl] .svc-card .go svg{transform:scaleX(-1)}
 .svc-card img{width:70px;height:70px;border-radius:50%;object-fit:cover;border:3px solid rgba(255,255,255,.35)}
 /* steps */
 .steps{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,1fr);gap:30px;counter-reset:s}
@@ -242,11 +307,12 @@ footer a{color:#fff;text-decoration:none}footer a:hover{color:var(--goldsoft)}
 [data-a=up]{transform:translateY(46px)}[data-a=down]{transform:translateY(-40px)}[data-a=left]{transform:translateX(-60px)}[data-a=right]{transform:translateX(60px)}[data-a=zoom]{transform:scale(.9)}
 [dir=rtl] [data-a=left]{transform:translateX(60px)}[dir=rtl] [data-a=right]{transform:translateX(-60px)}
 [data-a].in{opacity:1;transform:none}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}[data-a]{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}[data-a]{opacity:1;transform:none}.hero .map .nile{stroke-dashoffset:0}.hs .arch.b,.hs .cap{opacity:1;transform:none}}
 /* responsive */
-@media (max-width:1060px){nav.main{display:none}.hero .wrap,.split,.tlay,.rqbox{grid-template-columns:1fr}.arches{height:440px}.cards,.dests{grid-template-columns:repeat(2,1fr)}.book{position:static}.fgrid{grid-template-columns:1fr 1fr}}
+@media (max-width:1060px){nav.main{display:none}.hero .wrap,.split,.tlay,.rqbox,.adv,.svbox{grid-template-columns:1fr}.arches,.hslide{height:440px}.hero .map{width:90vw;top:auto;height:70%;opacity:.6}
+.tiers{grid-template-columns:1fr;max-width:520px;margin:auto}.tier.mid{padding:44px 34px}.adv .ph{height:380px}.svbox .ph{height:400px}.cards,.dests{grid-template-columns:repeat(2,1fr)}.book{position:static}.fgrid{grid-template-columns:1fr 1fr}}
 @media (max-width:720px){section{padding:76px 0}.search{grid-template-columns:1fr}.search label{border:0;border-bottom:1px solid var(--line)}.search .btn{width:100%}
-.cards,.dests,.feat,.steps,.boxes,.gal,.ie,.fgrid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}.steps li::after{display:none}.arches{height:360px}
+.cards,.dests,.feat,.steps,.boxes,.gal,.ie,.fgrid,.choose{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}.steps li::after{display:none}.arches,.hslide{height:360px}.hs .cap{bottom:22%;font-size:.88rem}
 .list .card{flex-direction:column}.list .card .ph{width:100%}.rq .two{grid-template-columns:1fr}.slider.photos{height:320px}.tools .btn{display:none}}
 `;
 
@@ -287,6 +353,14 @@ const ms=+s.dataset.auto||0;const st=()=>{if(ms&&!timer)timer=setInterval(()=>go
 s.addEventListener('mouseenter',sp);s.addEventListener('mouseleave',st);s.addEventListener('focusin',sp);
 let x0=null;s.addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});s.addEventListener('touchend',e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0;if(Math.abs(dx)>40){go(i+((dx<0)!==rtl?1:-1));rs()}x0=null});
 addEventListener('resize',()=>go(Math.min(i,max())));go(0);st()});
+const hs=$('.hslide');if(hs){const S=$$('.hs',hs),D=$('.hdots',hs),pins=$$('.hero .map .pin');let i=0,tm=null;
+const show=n=>{i=(n+S.length)%S.length;S.forEach((s,k)=>{s.classList.toggle('on',k===i);s.setAttribute('aria-hidden',k!==i)});$$('button',D).forEach((b,k)=>b.toggleAttribute('aria-current',k===i));pins.forEach(p=>p.classList.toggle('on',p.dataset.k===S[i].dataset.k))};
+S.forEach((s,k)=>{const b=d.createElement('button');b.type='button';b.setAttribute('aria-label',(k+1)+' / '+S.length);b.addEventListener('click',()=>{show(k);rs()});D.appendChild(b)});
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches,sp=()=>{clearInterval(tm);tm=null},rs=()=>{sp();if(!still)tm=setInterval(()=>show(i+1),6000)};
+$('.arr.n',hs).addEventListener('click',()=>{show(i+1);rs()});$('.arr.p',hs).addEventListener('click',()=>{show(i-1);rs()});
+hs.addEventListener('mouseenter',sp);hs.addEventListener('mouseleave',rs);hs.addEventListener('focusin',sp);
+let x0=null;hs.addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});hs.addEventListener('touchend',e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0;if(Math.abs(dx)>40){show(i+((dx<0)!==rtl?1:-1));rs()}x0=null});
+show(0);rs()}
 const tl=$('#tours');if(tl){const cards=$$('.card',tl),srt=$('#sort'),dst=$('#dst'),cnt=$('#cnt');
 const apply=()=>{const v=dst?dst.value:'';let L=cards.filter(c=>!v||(c.dataset.dests||'').split(' ').includes(v));cards.forEach(c=>c.hidden=!L.includes(c));
 const o=srt?srt.value:'';L.sort((a,b)=>o==='low'?a.dataset.price-b.dataset.price:o==='high'?b.dataset.price-a.dataset.price:a.dataset.i-b.dataset.i);L.forEach(c=>c.parentElement.appendChild(c));if(cnt)cnt.textContent=L.length};
@@ -300,7 +374,7 @@ $$('.gal button').forEach(b=>b.addEventListener('click',()=>lbx(true,b.dataset.b
 
 const FORM_JS = `(()=>{const f=document.getElementById('rq');if(!f)return;const E=JSON.parse(f.dataset.err),b=f.querySelector('button'),e=document.getElementById('err');
 const q=new URLSearchParams(location.search);['tour','adults','children','date'].forEach(k=>{const x=f.elements[k];if(x&&q.get(k)){const o=x.value;x.value=q.get(k);if(x.tagName==='SELECT'&&!x.value)x.value=o}});
-const D=JSON.parse(f.dataset.dest),m=[];if(D[q.get('to')])m.push(D[q.get('to')]);if(/^\\d{1,2}$/.test(q.get('days')||''))m.push(q.get('days')+' '+f.dataset.days);if(m.length&&!f.elements.msg.value)f.elements.msg.value=m.join(' · ');
+const D=JSON.parse(f.dataset.pre),m=[];Object.keys(D).forEach(k=>{const v=q.get(k);if(v&&Object.prototype.hasOwnProperty.call(D[k],v))m.push(D[k][v])});if(/^\\d{1,2}$/.test(q.get('days')||''))m.push(q.get('days')+' '+f.dataset.days);if(m.length&&!f.elements.msg.value)f.elements.msg.value=m.join(' · ');
 f.addEventListener('submit',async v=>{v.preventDefault();e.textContent='';const d=Object.fromEntries(new FormData(f));d.ok=f.elements.ok.checked;d.lang=document.documentElement.lang;b.disabled=true;const t=b.textContent;b.textContent=f.dataset.sending;
 try{const r=await fetch('/api/site/request',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});const j=await r.json();if(!r.ok)throw new Error(j.why||j.error);
 document.getElementById('ref').textContent=j.ref;f.hidden=true;const x=document.getElementById('done');x.hidden=false;x.focus()}
@@ -323,7 +397,8 @@ function site(lang, origin, tours) {
     const link = (p, k) => `<a href="${url(p)}"${now === p ? ' aria-current="page"' : ''}>${esc(k)}</a>`;
     const alt = status ? '' : `<link rel="canonical" href="${origin}${url(path)}"><link rel="alternate" hreflang="en" href="${origin}${path}"><link rel="alternate" hreflang="ar" href="${origin}/ar${path === '/' ? '' : path}">`;
     const kindsMenu = Object.keys(ui.kinds).map(k => `<a href="${url('/tours')}?kind=${k}">${esc(t(ui.kinds[k]))}</a>`).join('');
-    const destMenu = Object.keys(dest).map(k => `<a href="${url('/destinations/' + k)}">${esc(t(dest[k]))}</a>`).join('');
+    const svcMenu = SV.map((s, i) => `<a href="${url('/services/' + s.slug)}">${esc(t(ui.sv[i][0]))}</a>`).join('');
+    const destMenu =Object.keys(dest).map(k => `<a href="${url('/destinations/' + k)}">${esc(t(dest[k]))}</a>`).join('');
     return `<!doctype html><html lang="${lang}" dir="${L ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(full)}</title><meta name="description" content="${esc(desc)}">${status ? '<meta name="robots" content="noindex">' : ''}${alt}
 <meta property="og:title" content="${esc(full)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${photo('pyramids', 1200, 630)}"><meta name="theme-color" content="#0f9b8e">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preconnect" href="https://images.unsplash.com">
@@ -331,7 +406,7 @@ function site(lang, origin, tours) {
 <style>${CSS}</style>${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>` : ''}</head><body${body.startsWith('<div class="phero"') ? ' class="onphoto"' : ''}>
 <a class="skip" href="#main">${L ? 'إلى المحتوى' : 'Skip to content'}</a>
 <header class="top"><div class="wrap bar"><a class="brand" href="${url('/')}">${LOGO}<span>${esc(t(ui.brand))}<small>${L ? 'سياحة مصرية' : 'Egypt travel'}</small></span></a>
-<nav class="main" aria-label="${esc(t(ui.menu))}">${link('/', w('home'))}<div class="dd"><a href="${url('/tours')}"${now === '/tours' ? ' aria-current="page"' : ''}>${esc(t(ui.tours))}</a><div class="menu">${kindsMenu}<a href="${url('/tours')}">${esc(t(ui.allTours))}</a></div></div><div class="dd"><a href="${url('/destinations')}"${now === '/destinations' ? ' aria-current="page"' : ''}>${esc(w('destinations'))}</a><div class="menu">${destMenu}</div></div>${link('/services', t(ui.services))}${link('/about', t(ui.about))}${link('/contact', w('contact'))}</nav>
+<nav class="main" aria-label="${esc(t(ui.menu))}">${link('/', w('home'))}<div class="dd"><a href="${url('/tours')}"${now === '/tours' ? ' aria-current="page"' : ''}>${esc(t(ui.tours))}</a><div class="menu">${kindsMenu}<a href="${url('/tours')}">${esc(t(ui.allTours))}</a></div></div><div class="dd"><a href="${url('/destinations')}"${now === '/destinations' ? ' aria-current="page"' : ''}>${esc(w('destinations'))}</a><div class="menu">${destMenu}</div></div><div class="dd"><a href="${url('/services')}"${now === '/services' ? ' aria-current="page"' : ''}>${esc(t(ui.services))}</a><div class="menu">${svcMenu}<a href="${url('/services')}">${esc(w('allSvc'))}</a></div></div>${link('/about', t(ui.about))}${link('/contact', w('contact'))}</nav>
 <div class="tools"><a class="lang" href="${other || '/'}" lang="${L ? 'en' : 'ar'}" hreflang="${L ? 'en' : 'ar'}">${esc(t(ui.other))}</a><button class="burger" type="button" data-open aria-label="${esc(w('openMenu'))}"><span></span></button><a class="btn" href="${url('/request')}">${esc(w('plan'))}</a></div></div></header>
 <div class="panel" role="dialog" aria-modal="true" aria-label="${esc(t(ui.menu))}"><div class="shade"></div><div class="box"><button class="x" type="button" aria-label="${esc(w('close'))}">×</button>
 <a class="brand" href="${url('/')}" style="color:#fff">${LOGO}<span>${esc(t(ui.brand))}</span></a><p style="margin-top:18px">${esc(w('introP'))}</p>
@@ -353,6 +428,7 @@ function site(lang, origin, tours) {
 <div class="bd"><h3><a href="${tourUrl(x)}">${esc(t(x.title))}</a></h3><div class="pin">${icon('pin', 15)}${x.dests.map(d => esc(t(dest[d]))).join(' · ')}</div><div class="stops">${stopLine(x, 5)}</div>
 <div class="ft"><a class="btn" href="${tourUrl(x)}">${esc(w('details'))}</a><div class="price"><small>${esc(t(ui.from))}</small><b class="ltr">${money(x.price)}</b></div></div></div></article>`;
   const howSteps = `<ol class="steps">${ui.how.map(([h, p], i) => `<li data-a="up" style="--d:${i * 0.15}s"><h3>${esc(t(h))}</h3><p>${esc(t(p))}</p></li>`).join('')}</ol>`;
+  const svcBoxes = (skip = '') => `<div class="boxes">${SV.map((s, i) => [s, i]).filter(([s]) => s.slug !== skip).map(([s, i], n) => `<a class="box" href="${url('/services/' + s.slug)}" data-a="up" style="--d:${(n % 3) * 0.12}s;--c:${s.c}"><span class="ic">${icon(s.icon, 26)}</span><h3>${esc(t(ui.sv[i][0]))}</h3><p>${esc(t(ui.sv[i][1]))}</p><span class="more">${esc(w('readMore'))} ${icon('arrow', 16)}</span></a>`).join('')}</div>`;
   const search = (a = '') => `<form class="search" action="${url('/request')}" method="get"${a}><label><span class="ic">${icon('pin')}</span><span><b>${esc(w('sWhere'))}</b><select name="to">${Object.entries(dest).map(([k, v]) => `<option value="${k}">${esc(t(v))}</option>`).join('')}</select></span></label>
 <label><span class="ic">${icon('cal')}</span><span><b>${esc(w('sDays'))}</b><input name="days" type="number" min="1" max="30" value="7" aria-label="${esc(w('sDays'))}"></span></label><label><span class="ic">${icon('users')}</span><span><b>${esc(w('sPeople'))}</b><input name="adults" type="number" min="1" max="99" value="2" aria-label="${esc(w('sPeople'))}"></span></label>
 <button class="btn">${icon('search', 18)}${esc(w('sGo'))}</button></form>`;
@@ -364,9 +440,18 @@ function site(lang, origin, tours) {
   return {
     home() {
       const pk = tours.filter(x => x.kind === 'package').slice(0, 6), dy = [tours.find(x => x.kind === 'half'), ...tours.filter(x => x.kind === 'day').slice(0, 2)].filter(Boolean);
-      return page({ path: '/', title: '', desc: t(ui.heroP), body: `<div class="hero dotbg"><div class="wrap"><div>
+      const kinds = Object.keys(ui.kinds).map(k => ({ k, L: tours.filter(x => x.kind === k) })).filter(x => x.L.length);
+      const days = tours.filter(x => x.kind === 'package').map(x => x.days);
+      const tierInfo = { half: [w('hours')], day: [w('fullDay')], package: [days.length ? `${Math.min(...days)}–${Math.max(...days)} ${w('dayRange')}` : '', w('hotels')] };
+      const tiers = kinds.map(({ k, L: list }, n) => `<div class="tier${n === 1 ? ' mid' : n === 2 ? ' dark' : ''}" data-a="up" style="--d:${n * 0.15}s">${n === 2 ? `<span class="badge">${esc(w('complete'))}</span>` : ''}<h3>${esc(t(ui.kinds[k]))}</h3>
+<div class="pr"><span class="fr">${esc(w('fromWord'))}</span><span class="ltr">${money(Math.min(...list.map(x => x.price)))}</span> <small>${esc(w('perPerson'))}</small></div>
+<ul>${[...(tierInfo[k] || []), ...W.inc.slice(0, 3).map(t)].filter(Boolean).map(v => `<li>${esc(v)}</li>`).join('')}</ul><a class="btn${n === 2 ? ' gold' : ''}" href="${url('/tours')}?kind=${k}">${esc(w('see'))}</a></div>`).join('');
+      // slides behind the first are hidden, so their photos must not wait for lazy loading
+      const himg = (src, alt, a = '') => `<img src="${src}" alt="${esc(alt)}" decoding="async"${a}>`;
+      const slides = HERO.map((s, n) => `<div class="hs" data-k="${s.k}"><div class="arch a">${himg(photo(s.a, 700, 1000), t(dest[s.k]), n ? '' : ' fetchpriority="high"')}</div><div class="arch b">${himg(photo(s.b, 600, 800), '')}</div><a class="cap" href="${url('/destinations/' + s.k)}">${icon('pin', 18)}${esc(t(dest[s.k]))}</a></div>`).join('');
+      return page({ path: '/', title: '', desc: t(ui.heroP), body: `<div class="hero"><div class="map" aria-hidden="true">${EGMAP.svg}</div><div class="wrap"><div>
 <span class="kick" data-a="down">${esc(w('kHero'))}</span><h1 data-a="up">${esc(w('heroA'))} <span class="hl">${esc(w('heroB'))}</span><br>${esc(w('heroC'))}</h1><p class="lead" data-a="up" style="--d:.15s">${esc(t(ui.heroP))}</p>${search(' data-a="up" style="--d:.3s"')}</div>
-<div class="arches"><div class="sun"></div><div class="arch a" data-a="up" style="--d:.2s">${img(photo('pyramids', 700, 1000), t(dest.cairo), ' fetchpriority="high"')}</div><div class="arch b" data-a="up" style="--d:.45s">${img(photo('luxor', 600, 800), t(dest.luxor))}</div></div></div></div>
+<div class="hslide" data-a="zoom" style="--d:.2s" aria-roledescription="carousel"><div class="sun"></div>${slides}<div class="hctl">${arr}<div class="hdots"></div></div></div></div></div>
 <section class="dotbg"><div class="wrap"><div class="split"><div data-a="left"><span class="kick">${esc(w('kIntro'))}</span><h2>${esc(w('introT'))}</h2><p>${esc(w('introP'))}</p><a class="btn" href="${url('/about')}" style="margin-top:14px">${esc(w('more'))}</a></div>
 <div data-a="right"><ol class="steps" style="grid-template-columns:1fr">${ui.how.map(([h, p]) => `<li style="padding:22px 26px"><h3>${esc(t(h))}</h3><p style="margin:4px 0 0">${esc(t(p))}</p></li>`).join('')}</ol></div></div>
 <div class="feat">${[['f1', 'boat', '#d8a640', 'felucca', '/destinations/aswan'], ['f2', 'guide', '#0f9b8e', 'karnak', '/services'], ['f3', 'wave', '#2d7fb8', 'redsea', '/destinations/redsea']].map(([k, ic, c, p, h], i) => `<a href="${url(h)}" style="--c:${c};--d:${i * 0.15}s" data-a="up">${img(photo(p, 700, 300), '')}<span class="i">${icon(ic, 46)}</span><span>${esc(w(k))}</span></a>`).join('')}</div></div></section>
@@ -377,7 +462,11 @@ function site(lang, origin, tours) {
 <div class="band"><div class="bg" data-zoom style="background-image:url('${photo('aswan', 1800)}')"></div><div class="wrap split"><div data-a="left"><div class="slider photos" data-auto="3500">${arr}<div class="track">${['karnak', 'abusimbel', 'felucca', 'mosque', 'redsea'].map(k => `<div class="slide">${img(photo(k, 900, 700), '')}</div>`).join('')}</div><div class="dots"></div></div></div>
 <div data-a="right"><span class="kick">${esc(w('kWhy'))}</span><h2>${esc(w('whyT'))}</h2><p>${esc(t(ui.ab)[1])}</p><ul class="checks">${W.why.map(x => `<li>${esc(t(x))}</li>`).join('')}</ul><a class="btn gold" href="${url('/request')}">${esc(w('plan'))}</a></div></div></div>
 <section><div class="wrap"><div class="head c"><span class="kick" data-a="down">${esc(w('kSvc'))}</span><h2 data-a="up">${esc(w('svcT'))}</h2></div>
-<div class="slider svc" data-per="3" data-t="2" data-m="1" data-auto="5000" style="--gap:26px" data-a="up"><div class="track">${ui.sv.map(([h, p], i) => `<div class="slide"><div class="svc-card"><span class="num">0${i + 1}</span>${img(photo(svcPhoto[i % svcPhoto.length], 200, 200), '')}<h3>${esc(t(h))}</h3><p>${esc(t(p))}</p></div></div>`).join('')}</div><div class="dots"></div></div></div></section>
+<div class="slider svc" data-per="3" data-t="2" data-m="1" data-auto="5000" style="--gap:26px" data-a="up"><div class="track">${ui.sv.map(([h, p], i) => `<div class="slide"><a class="svc-card" href="${url('/services/' + SV[i].slug)}"><span class="num">0${i + 1}</span>${img(photo(SV[i].photo, 200, 200), '')}<h3>${esc(t(h))}</h3><p>${esc(t(p))}</p><span class="go">${esc(w('readMore'))} ${icon('arrow', 16)}</span></a></div>`).join('')}</div><div class="dots"></div></div></div></section>
+<section class="sand"><div class="wrap"><div class="head c"><span class="kick" data-a="down">${esc(w('kPrice'))}</span><h2 data-a="up">${esc(w('priceT'))}</h2><p data-a="up">${esc(w('priceP'))}</p></div><div class="tiers">${tiers}</div><p class="foot-note" data-a="up">${esc(w('priceFoot'))}</p></div></section>
+<section style="overflow:hidden"><div class="wrap adv"><div data-a="left"><span class="kick">${esc(w('kAdv'))}</span><h2>${esc(w('advT'))}</h2><p>${esc(w('advP'))}</p>
+<div class="choose"><a href="${url('/request')}?trip=group" style="--c:var(--gold)"><span class="ic">${icon('users', 24)}</span><span><b>${esc(w('group'))}</b><small>${esc(w('groupP'))}</small></span></a><a href="${url('/request')}?trip=private"><span class="ic">${icon('star', 24)}</span><span><b>${esc(w('priv'))}</b><small>${esc(w('privP'))}</small></span></a></div></div>
+<div class="ph" data-a="right">${img(photo('camels2', 1200, 1000), '')}</div></div></section>
 <section class="sand dotbg"><div class="wrap"><div class="head"><span class="kick" data-a="down">${esc(w('kDay'))}</span><h2 data-a="up">${esc(t(ui.dyT))}</h2></div><div class="cards">${dy.map(card).join('')}</div></div></section>` });
     },
     tours(kind) {
@@ -426,8 +515,19 @@ function site(lang, origin, tours) {
     },
     services() {
       return page({ path: '/services', now: '/services', title: t(ui.services), desc: t(ui.sv[0][1]), body: `${phero(t(ui.services), photo('felucca2', 1800))}
-<section><div class="wrap"><div class="head"><span class="kick" data-a="down">${esc(w('kSvc'))}</span><h2 data-a="up">${esc(t(ui.svT))}</h2></div><div class="boxes">${ui.sv.map(([h, p], i) => `<div class="box" data-a="up" style="--d:${(i % 3) * 0.12}s;--c:${['#0f9b8e', '#d8a640', '#2d7fb8'][i % 3]}"><span class="ic">${icon(['guide', 'map', 'boat', 'star', 'users', 'chat', 'wave'][i % 7], 26)}</span><h3>${esc(t(h))}</h3><p>${esc(t(p))}</p></div>`).join('')}</div></div></section>
+<section><div class="wrap"><div class="head"><span class="kick" data-a="down">${esc(w('kSvc'))}</span><h2 data-a="up">${esc(t(ui.svT))}</h2></div>${svcBoxes()}</div></section>
 <section class="sand dotbg"><div class="wrap"><div class="head c"><span class="kick" data-a="down">${esc(w('kHow'))}</span><h2 data-a="up">${esc(t(ui.howT))}</h2></div>${howSteps}</div></section>` });
+    },
+    service(slug) {
+      const n = SV.findIndex(s => s.slug === slug);
+      if (n < 0) return null;
+      const s = SV[n], [h, p] = ui.sv[n];
+      return page({ path: '/services/' + slug, now: '/services', title: t(h), desc: t(p), body: `${phero(t(h), photo(s.photo, 1800), `<a href="${url('/services')}">${esc(t(ui.services))}</a> · ${esc(t(h))}`)}
+<section class="dotbg"><div class="wrap svbox"><div data-a="left"><span class="kick">${esc(w('kSvc'))}</span><h2>${esc(t(h))}</h2><p class="lead" style="font-size:1.1rem">${esc(t(p))}</p><p>${esc(w('svcWho'))}</p>
+<h3 style="margin-top:28px">${esc(w('svcGet'))}</h3><ul class="checks">${s.pts.map(x => `<li>${esc(t(x))}</li>`).join('')}</ul><a class="btn" href="${url('/request')}?svc=${s.slug}">${esc(w('svcAsk'))}</a></div>
+<div class="ph" data-a="right">${img(photo(s.photo, 800, 1000), t(h))}</div></div></section>
+<section class="sand"><div class="wrap"><div class="head c"><span class="kick" data-a="down">${esc(w('kHow'))}</span><h2 data-a="up">${esc(t(ui.howT))}</h2></div>${howSteps}</div></section>
+<section><div class="wrap"><div class="head"><span class="kick" data-a="down">${esc(w('kSvc'))}</span><h2 data-a="up">${esc(w('svcMore'))}</h2></div>${svcBoxes(slug)}</div></section>` });
     },
     about() {
       const nums = [[contact.since, 'since'], [contact.licence, 'licence'], [tours.length, 'tours'], [Object.keys(dest).length, 'regions']];
@@ -449,9 +549,10 @@ function site(lang, origin, tours) {
     request() {
       const f = ui.f, i = (k, a = '') => `<label>${esc(t(f[k]))}<input name="${k}" ${a}></label>`;
       const errs = Object.fromEntries(Object.entries(ui.err).map(([k, v]) => [k, t(v)])), names = Object.fromEntries(Object.entries(dest).map(([k, v]) => [k, t(v)]));
+      const pre = { to: names, svc: Object.fromEntries(SV.map((s, n) => [s.slug, t(ui.sv[n][0])])), trip: { group: w('group'), private: w('priv') } };
       return page({ path: '/request', title: t(ui.rqT), desc: t(ui.rqP), body: `${phero(t(ui.rqT), photo('camels', 1800))}
 <section><div class="wrap rqbox"><div><div class="head" style="margin-bottom:26px"><span class="kick" data-a="down">${esc(w('kBand'))}</span><h2 data-a="up">${esc(t(ui.rqT))}</h2><p data-a="up">${esc(t(ui.rqP))}</p></div>
-<form class="rq" id="rq" novalidate data-a="up" data-err="${esc(JSON.stringify(errs))}" data-dest="${esc(JSON.stringify(names))}" data-days="${esc(t(ui.days))}" data-sending="${esc(t(f.sending))}"><div class="two">${i('name', 'autocomplete="name" maxlength="100" required')}${i('email', 'type="email" autocomplete="email" maxlength="190" required')}${i('phone', 'type="tel" autocomplete="tel" maxlength="40"')}</div>
+<form class="rq" id="rq" novalidate data-a="up" data-err="${esc(JSON.stringify(errs))}" data-pre="${esc(JSON.stringify(pre))}" data-days="${esc(t(ui.days))}" data-sending="${esc(t(f.sending))}"><div class="two">${i('name', 'autocomplete="name" maxlength="100" required')}${i('email', 'type="email" autocomplete="email" maxlength="190" required')}${i('phone', 'type="tel" autocomplete="tel" maxlength="40"')}</div>
 <div class="two">${i('country', 'autocomplete="country-name" maxlength="60"')}<label style="grid-column:span 2">${esc(t(f.tour))}<select name="tour"><option value="">${esc(t(f.none))}</option>${Object.entries(ui.kinds).map(([k, v]) => `<optgroup label="${esc(t(v))}">${tours.filter(x => x.kind === k).map(x => `<option value="${x.id}">${esc(t(x.title))}</option>`).join('')}</optgroup>`).join('')}</select></label></div>
 <div class="two">${i('date', 'type="date"')}${i('adults', 'type="number" min="1" max="200" value="2"')}${i('children', 'type="number" min="0" max="100" value="0"')}</div><label>${esc(t(f.msg))}<textarea name="msg" rows="5" maxlength="3000" required></textarea></label>
 <label class="ok"><input type="checkbox" name="ok"><span>${esc(t(f.ok))} <a href="${url('/privacy')}">${esc(t(ui.prT))}</a></span></label><div class="err" id="err" role="alert"></div><div><button class="btn">${esc(t(f.send))}</button></div></form>
@@ -472,8 +573,10 @@ function route(path, query, origin, tours = BASE) {
   if (html) return { status: 200, html };
   const d = p.match(/^\/destinations\/([a-z]{1,20})$/), dh = d && s.destination(d[1]);
   if (dh) return { status: 200, html: dh };
+  const v = p.match(/^\/services\/([a-z-]{1,30})$/), vh = v && s.service(v[1]);
+  if (vh) return { status: 200, html: vh };
   return { status: 404, html: s.missing() };
 }
-const sitemap = (origin, tours = BASE) => `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/tours', '/destinations', '/services', '/about', '/contact', '/request', '/privacy', ...Object.keys(dest).map(k => '/destinations/' + k), ...tours.map(x => '/tours/' + x.id)].flatMap(p => [p, '/ar' + (p === '/' ? '' : p)]).map(p => `<url><loc>${origin}${p}</loc></url>`).join('')}</urlset>`;
+const sitemap = (origin, tours = BASE) => `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/tours', '/destinations', '/services', '/about', '/contact', '/request', '/privacy', ...Object.keys(dest).map(k => '/destinations/' + k), ...SV.map(s => '/services/' + s.slug), ...tours.map(x => '/tours/' + x.id)].flatMap(p => [p, '/ar' + (p === '/' ? '' : p)]).map(p => `<url><loc>${origin}${p}</loc></url>`).join('')}</urlset>`;
 
 module.exports = { route, sitemap };

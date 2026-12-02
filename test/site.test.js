@@ -116,6 +116,21 @@ test('every tour, picture type and destination has a photo, and every page has i
   assert.equal(pages.route('/destinations/mars', new URLSearchParams(), 'https://x').status, 404);
 });
 
+test('every service has its own page, linked from the services page and the sitemap', () => {
+  const list = pages.route('/services', new URLSearchParams(), 'https://x').html, map = pages.sitemap('https://x');
+  const slugs = [...list.matchAll(/href="\/services\/([a-z-]+)"/g)].map(m => m[1]);
+  assert.ok(new Set(slugs).size >= 5);
+  for (const s of new Set(slugs)) {
+    for (const p of ['/services/' + s, '/ar/services/' + s]) {
+      const r = pages.route(p, new URLSearchParams(), 'https://x');
+      assert.equal(r.status, 200, p);
+      assert.match(r.html, new RegExp('/request\\?svc=' + s), p);
+    }
+    assert.ok(map.includes('https://x/services/' + s), s);
+  }
+  for (const p of ['/services/nope', '/services/__proto__', '/services/constructor']) assert.equal(pages.route(p, new URLSearchParams(), 'https://x').status, 404, p);
+});
+
 const TOUR = { id: 'new-tour', kind: 'day', days: 1, price: 99, scene: 'pyramids', dests: ['cairo'], title: ['New tour', 'رحلة جديدة'], plan: [['giza']] };
 const admin = { empId: 'e1', isAdmin: true };
 const put = (store, who, body, v = 0) => data.save(store, who, [{ c: 'webTours', id: body.id, v, body }]);

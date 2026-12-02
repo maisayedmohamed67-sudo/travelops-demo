@@ -9,7 +9,10 @@ const P = {
   abusimbel: U('1633163893862-4cdc62de7d82'), abusimbel2: U('1633163940265-e0e82292e290'),
   alexandria: U('1697546889969-27f7b5be8664'), alexandria2: U('1594808815295-52034d585f56'),
   redsea: U('1665643956022-ee053e925743'), redsea2: U('1566288623377-bbd84ce50eb1'),
-  mosque: U('1572252009286-268acec5ca0a'), mosque2: U('1595979904086-471704dc0e81'), cairo: U('1640956641338-5a07e5811ca6')
+  mosque: U('1572252009286-268acec5ca0a'), mosque2: U('1595979904086-471704dc0e81'), cairo: U('1640956641338-5a07e5811ca6'),
+  // home page slider and service pages
+  camelPyramid: U('1559738933-d69ac3ff674b'), cairoDomes: U('1653185105481-c5b316c358f6'), balloon: U('1589697376437-976c49dadc18'), balloons: U('1738167370816-917e8a216168'),
+  felucca3: U('1668647054289-c144505e71de'), street: U('1670001779699-29a6b09835be'), camels2: U('1542916514-3e2119eefeb7')
 };
 // one main photo and a few more for each destination
 const DEST = { cairo: ['pyramids', 'mosque', 'pyramids3', 'cairo'], alexandria: ['alexandria', 'alexandria2'], luxor: ['luxor', 'karnak', 'luxor2', 'karnak2'],
