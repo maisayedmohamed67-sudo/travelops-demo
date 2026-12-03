@@ -89,6 +89,18 @@ test('a driver does not get the price per vehicle type', async () => {
   assert.deepEqual(s3.bk.vlines, [{ vid: 'v5', n: 1 }]);
 });
 
+test('only a pricing manager sets the selling price of a vehicle type', async () => {
+  const { put, get, no } = await boot();
+  const lines = L => r => { r.services.find(s => s.id === 's3').bk.vlines = L; return r; };
+  await put('e2', 'requests', 'RQ-1', lines([{ vid: 'v1', n: 2, cost: 40 }, { vid: 'v2', n: 1, cost: 90 }]));
+  await no(put('e2', 'requests', 'RQ-1', lines([{ vid: 'v1', n: 2, cost: 40, sell: 55 }, { vid: 'v2', n: 1, cost: 90 }])));
+  await put('e1', 'requests', 'RQ-1', lines([{ vid: 'v1', n: 2, cost: 40, sell: 55 }, { vid: 'v2', n: 1, cost: 90, sell: 120 }]));
+  await no(put('e2', 'requests', 'RQ-1', lines([{ vid: 'v1', n: 2, cost: 40, sell: 99 }, { vid: 'v2', n: 1, cost: 90, sell: 120 }])));
+  await put('e2', 'requests', 'RQ-1', lines([{ vid: 'v2', n: 1, cost: 90, sell: 120 }]));
+  assert.deepEqual((await get('e2', 'requests', 'RQ-1')).body.services.find(s => s.id === 's3').bk.vlines, [{ vid: 'v2', n: 1, cost: 90, sell: 120 }]);
+  assert.deepEqual((await get('d1', 'requests', 'RQ-1')).body.services[0].bk.vlines, [{ vid: 'v2', n: 1 }], 'drivers never see it');
+});
+
 test('unknown or inactive people get nothing', async () => {
   const { store, put, no } = await boot();
   assert.deepEqual((await data.pull(store, user('zz'))).docs, []);

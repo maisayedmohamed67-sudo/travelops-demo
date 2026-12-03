@@ -2390,7 +2390,7 @@ function reviseFrom(rid,qid,quiet){const r=getReq(rid),q=r.quotations.find(x=>x.
 function quoteHtml(q){const c=S.company;return `<div class="qdoc"><div class="qd-h"><div class="flex">${c.logo?`<img src="${c.logo}" alt="" class="qd-logo">`:`<div class="qd-mono">${esc(initials(c.name))}</div>`}<div><b class="qd-co">${esc(c.name)}</b><div class="small">${esc(c.address)} · ${esc(c.phone)} · ${esc(c.email)} · ${esc(c.website)}</div></div></div><div class="right"><div class="qd-t">QUOTATION</div><div class="small">${q.id}<br>Date ${fmtDay(dateStr(q.createdAt))}<br>Valid until ${fmtDay(q.validUntil)}<br>Ref ${q.ref}</div></div></div>
   <div class="qd-2"><div><div class="qd-l">Prepared for</div><b>${esc(q.customer.agency)}</b><div class="small">${q.customer.type==='corporate'?esc(q.customer.agent)+'<br>':''}${esc(q.customer.email||'')}${q.customer.phone?' · '+esc(q.customer.phone):''}${q.customer.country?'<br>'+esc(q.customer.country):''}</div></div>
    <div><div class="qd-l">Your contact</div><b>${esc(q.employee.name)}</b><div class="small">${esc(q.employee.email)}</div>${q.travel.start?`<div class="qd-l" style="margin-top:6px">Travel</div><div class="small">${fmtDay(q.travel.start)}${q.travel.end?' – '+fmtDay(q.travel.end):''}${q.pax?' · '+q.pax+' pax':''}</div>`:''}</div></div>
-  <table class="qd-tb"><thead><tr><th>#</th><th>Service</th><th class="right">Price (${q.currency})</th></tr></thead><tbody>${q.lines.map((l,i)=>`<tr><td>${i+1}</td><td><b>${esc(l.title)}</b><div class="small">${esc([l.category,l.dates,l.qty].filter(Boolean).join(' · '))}</div>${l.desc?`<div class="small muted">${esc(l.desc)}</div>`:''}</td><td class="right">${money(l.amount,q.currency)}</td></tr>`).join('')}
+  <table class="qd-tb"><thead><tr><th>#</th><th>Service</th><th class="right">Price (${q.currency})</th></tr></thead><tbody>${q.lines.map((l,i)=>`<tr><td>${i+1}</td><td><b>${esc(l.title)}</b><div class="small">${esc([l.category,l.dates,l.qty].filter(Boolean).join(' · '))}</div>${(l.parts||[]).map(p=>`<div class="qd-part"><span>${esc(p.name)} × ${p.n}${p.days>1?` × ${p.days} days`:''}</span><span>${money(p.gross,q.currency)}</span></div>`).join('')}${l.desc?`<div class="small muted">${esc(l.desc)}</div>`:''}</td><td class="right">${money(l.amount,q.currency)}</td></tr>`).join('')}
   <tr class="qd-tot"><td></td><td>Total</td><td class="right">${money(q.total,q.currency)}</td></tr></tbody></table>
   ${q.schedule.length?`<div class="qd-l">Payment schedule</div><table class="qd-tb"><tbody>${q.schedule.map(x=>`<tr><td>${esc(x.label)}</td><td>${x.dueDate?'Due '+fmtDay(x.dueDate)+(x.dueTime?' '+x.dueTime:''):''}</td><td class="right">${money(x.amount,q.currency)}</td></tr>`).join('')}</tbody></table>`:''}
   ${q.note?`<p class="small">${esc(q.note)}</p>`:''}<div class="qd-l">Terms & conditions</div><p class="small">${esc(q.terms)}</p><div class="qd-l">Cancellation</div><p class="small">${esc(q.cancellation)}</p></div>`}
@@ -2491,9 +2491,9 @@ function quotePdf(q){const P=new PDF(),ink=[20,33,58],mut=[98,112,138],cu=q.curr
   const el=[q.employee.email,q.travel.start?`Travel ${fmtDay(q.travel.start)}${q.travel.end?' – '+fmtDay(q.travel.end):''}${q.pax?' · '+q.pax+' pax':''}`:''].filter(Boolean);
   for(let i=0;i<Math.max(cl.length,el.length);i++){if(cl[i])P.text(40,P.y,cl[i],{size:9,color:ink});if(el[i])P.text(320,P.y,el[i],{size:9,color:ink});P.y+=11}P.y+=14;
   const th=()=>{P.rect(40,P.y-11,515,18,[243,245,248]);P.text(48,P.y,'#',{size:8,bold:true,color:mut});P.text(68,P.y,'SERVICE',{size:8,bold:true,color:mut});P.text(547,P.y,'PRICE ('+cu+')',{size:8,bold:true,color:mut,align:'right'});P.y+=18};th();
-  q.lines.forEach((l,i)=>{const meta=[l.category,l.dates,l.qty].filter(Boolean).join(' · '),dl=l.desc?P.wrap(l.desc,380,8):[],tl=P.wrap(l.title,380,10,true),h=tl.length*13+12+dl.length*10+8;pdfEnsure(P,h);if(P.y<60)th();
+  q.lines.forEach((l,i)=>{const meta=[l.category,l.dates,l.qty].filter(Boolean).join(' · '),dl=l.desc?P.wrap(l.desc,380,8):[],tl=P.wrap(l.title,380,10,true),pt=l.parts||[],h=tl.length*13+12+pt.length*11+dl.length*10+8;pdfEnsure(P,h);if(P.y<60)th();
     P.text(48,P.y,String(i+1),{size:9,color:mut});tl.forEach((t,k)=>P.text(68,P.y+k*13,t,{size:10,bold:true}));P.text(547,P.y,money(l.amount,cu),{size:10,bold:true,align:'right'});P.y+=tl.length*13;
-    P.text(68,P.y,meta,{size:8,color:mut});P.y+=11;dl.forEach(t=>{P.text(68,P.y,t,{size:8,color:mut});P.y+=10});P.line(40,P.y-2,555,P.y-2);P.y+=14});
+    P.text(68,P.y,meta,{size:8,color:mut});P.y+=11;pt.forEach(p=>{P.text(76,P.y,`${p.name} × ${p.n}${p.days>1?` × ${p.days} days`:''}`,{size:8.5,color:ink});P.text(470,P.y,money(p.gross,cu),{size:8.5,color:ink,align:'right'});P.y+=11});dl.forEach(t=>{P.text(68,P.y,t,{size:8,color:mut});P.y+=10});P.line(40,P.y-2,555,P.y-2);P.y+=14});
   pdfEnsure(P,30);P.rect(320,P.y,235,24,[232,238,252]);P.text(330,P.y+16,'TOTAL',{size:10,bold:true});P.text(547,P.y+16,money(q.total,cu),{size:12,bold:true,align:'right'});P.y+=42;
   if(q.schedule.length){pdfEnsure(P,30+q.schedule.length*14);P.text(40,P.y,'PAYMENT SCHEDULE',{size:7.5,bold:true,color:mut});P.y+=14;q.schedule.forEach(x=>{P.text(40,P.y,x.label,{size:9.5});P.text(300,P.y,x.dueDate?'Due '+fmtDay(x.dueDate)+(x.dueTime?' '+x.dueTime:''):'',{size:9,color:mut});P.text(547,P.y,money(x.amount,cu),{size:9.5,align:'right'});P.y+=14});P.y+=10}
   if(q.note){const w=P.wrap(q.note,515,9);pdfEnsure(P,w.length*12+8);w.forEach(t=>{P.text(40,P.y,t,{size:9});P.y+=12});P.y+=8}
@@ -6255,6 +6255,42 @@ function openMyPass(){if(!AUTH)return;if(typeof umenuClose==='function')umenuClo
   <div class="flex" style="justify-content:flex-end;margin-top:12px"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" id="mpGo" onclick="saveMyPass()">Change password</button></div>`,'480px')}
 async function saveMyPass(){const o=pwVal('#mpOld'),n=pwVal('#mpNew'),n2=pwVal('#mpNew2');if(!o)return deny('Enter your current password');if(n.length<10)return deny(ACCT_ERR.password_short);if(n!==n2)return deny('The two new passwords are not the same');
   const b=$('#mpGo');if(b)b.disabled=true;try{await acctCall('/api/password',{current:o,password:n});closeModal();toast('Password changed')}catch(e){if(b)b.disabled=false;deny(ACCT_ERR[e.message]||ACCT_ERR.other)}}
+/* ===================== v31 — Transport: a selling price for each vehicle type inside one service ===================== */
+/* When a transport service has two or more vehicle types, the pricing manager prices each type (per vehicle, and per day
+   for rentals). The service price is their sum. Each price is kept before tax on bk.vlines[i].sell; the quote shows a line
+   per type under the service. The server lets only a pricing manager set these prices (lib/rules.js). */
+const vMulti=s=>!!s&&s.type==='transport'&&vlinesOf(s.bk||{}).filter(x=>x.vid).length>1;
+const vHasSell=x=>x&&x.sell!=null&&x.sell!==''&&+x.sell>=0;
+function vSellParts(s){if(!vMulti(s)||!isApproved(s))return null;const b=s.bk||{},d=vDays(b),L=vlinesOf(b);if(!L.every(vHasSell))return null;
+  const net=L.reduce((a,x)=>a+(+x.sell)*(+x.n||0)*d,0);if(!(net>0))return null;const f=s.sellNet>0&&s.sell>0?s.sell/s.sellNet:1;
+  return L.map(x=>({name:vehName(x.vid)||'Vehicle',n:+x.n||0,days:d,unit:+x.sell,gross:Math.round(+x.sell*(+x.n||0)*d*f*100)/100}))}
+const vPartTxt=(p,cur)=>`${p.name} × ${p.n}${p.days>1?` × ${p.days} days`:''}: ${money(p.gross,cur)}`;
+/* pricing manager: one box per vehicle type; the selling price above them becomes their sum */
+let RV_V=null;
+function rvVSum(){if(!RV_V)return;const d=RV_V.days;let t=0,all=true;RV_V.lines.forEach((x,i)=>{const e=$('#rvV'+i),v=e?parseFloat(e.value):NaN;const sub=$('#rvVs'+i);
+    if(v>=0&&e.value!==''){const a=Math.round(v*x.n*d*100)/100;t+=a;if(sub)sub.textContent=money(a,RV_V.c)}else{all=false;if(sub)sub.textContent='—'}});
+  const s=$('#rvSell');if(s)s.value=all&&t>0?Math.round(t*100)/100:'';rvCalc(RV_V.cost,RV_V.c)}
+renderPriceReview=(function(o){return function(h){RV_V=null;o(h);const [rid,sid]=h.slice(4).split('~'),r=getReq((rid||'').toUpperCase()),s=r&&svcOf(r,sid);if(!s||!vMulti(s))return;
+  const sel=$('#rvSell'),pd=(s.bk||{}).transportType==='Rent Per Day',c=s.currency;
+  if(sel){const b=s.bk||{},L=vlinesOf(b),d=vDays(b);RV_V={lines:L.map(x=>({n:+x.n||0,cost:roomRate(x)})),days:d,cost:s.cost,c};
+    sel.readOnly=true;sel.classList.add('ro');const lab=sel.previousElementSibling;sel.insertAdjacentHTML('afterend','<div class="small muted">The sum of the vehicle types.</div>');
+    const box=`<div class="pq-vt"><label class="f">${pd?'Selling price per vehicle per day, for each type':'Selling price per vehicle, for each type'}</label>${L.map((x,i)=>`<div class="pq-vrow"><span><b>${esc(vehName(x.vid)||'Vehicle type '+(i+1))}</b> <span class="small muted">× ${+x.n||0}${pd?` × ${d} day(s)`:''}${roomRate(x)!==null?` · cost ${money(roomRate(x),c)}`:''}</span></span><input id="rvV${i}" type="number" min="0" step="0.01" value="${vHasSell(x)?+x.sell:''}" oninput="rvVSum()" aria-label="${esc(vehName(x.vid)||'Vehicle')} selling price"><span class="small muted" id="rvVs${i}">—</span></div>`).join('')}</div>`;
+    (lab||sel).insertAdjacentHTML('beforebegin',box);rvVSum()}
+  else{const P=vSellParts(s),lines=$('.pq-dec .pq-lines');if(P&&lines)lines.insertAdjacentHTML('afterbegin',P.map(p=>`<div><span>${esc(p.name)} × ${p.n}${p.days>1?` × ${p.days} days`:''}</span><span>${money(p.gross,c)}</span></div>`).join(''))}}})(renderPriceReview);
+/* the +10/15/20% chips price each type from its own cost */
+rvMark=(function(o){return function(m,cost,c){if(!RV_V)return o(m,cost,c);RV_V.lines.forEach((x,i)=>{const e=$('#rvV'+i);if(e&&x.cost!==null)e.value=Math.round(x.cost*(100+m))/100});rvVSum()}})(rvMark);
+decide=(function(o){return function(rid,sid,dec){if(RV_V&&dec==='Approved'){const V=RV_V.lines.map((x,i)=>parseFloat(($('#rvV'+i)||{}).value));
+    if(V.some(v=>!(v>0)))return toast('Enter the selling price for every vehicle type','warn');window.__rvV=V}
+  try{o(rid,sid,dec)}finally{window.__rvV=null}}})(decide);
+decidePricing=(function(o){return function(rid,sid,dec,sell,com){const V=window.__rvV;o(rid,sid,dec,sell,com);if(dec!=='Approved'||!V)return;
+  const s=svcOf(getReq(rid),sid),b=s&&s.bk;if(!s||s.pricing.state!=='Approved'||!b)return;if(!Array.isArray(b.vlines))b.vlines=vlinesOf(b).map(x=>({...x}));
+  b.vlines.forEach((x,i)=>{if(V[i]>0)x.sell=V[i]});const x=lastRound(s);if(x)x.vsell=b.vlines.map(y=>({vid:y.vid,n:+y.n||0,sell:y.sell}))}})(decidePricing);
+/* a type moved to its own service starts without a price */
+splitVline=(function(o){return function(s,li){const ns=o(s,li);if(ns&&typeof ns==='object'&&ns.bk&&Array.isArray(ns.bk.vlines))ns.bk.vlines.forEach(x=>{delete x.sell});return ns}})(splitVline);
+/* the quote lists the vehicle types under the service */
+qLines=(function(o){return function(r,sel){return o(r,sel).map(l=>{const s=svcOf(r,l.sid),P=s&&vSellParts(s);return P?{...l,parts:P.map(p=>({...p,gross:Math.round(conv(p.gross,s.currency,r.currency)*100)/100}))}:l})}})(qLines);
+bkSummary=(function(o){return function(s){const P=vSellParts(s);return o(s)+(P?`<span>Price per vehicle type</span><span>${esc(P.map(p=>vPartTxt(p,s.currency)).join(' · '))}</span>`:'')}})(bkSummary);
+(function(){const st=document.createElement('style');st.textContent=`.pq-vt{margin-bottom:10px}.pq-vrow{display:grid;grid-template-columns:minmax(0,1fr) 110px 90px;gap:8px;align-items:center;margin-top:6px}.pq-vrow input{width:100%;padding:8px 10px;border:1px solid var(--line,#d9e0ea);border-radius:8px;font:inherit}.pq-vrow span:last-child{text-align:end}input.pq-price.ro{background:#f3f5f8}.qd-part{display:flex;justify-content:space-between;gap:12px;font-size:12px;padding-inline-start:10px;border-inline-start:2px solid #e3e8f0;margin-top:2px}`;document.head.appendChild(st)})();
 /* the server's data is compared from here on: every section above has run its migration */
 if(AUTH){render();NET.start()}
 </script>
