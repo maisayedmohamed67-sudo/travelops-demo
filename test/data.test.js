@@ -423,3 +423,14 @@ test('clearing the sample data keeps settings, the Admin and people with an acco
   assert.ok(st, 'settings stay');
   Object.values(st.body.pricingByCat || {}).forEach(l => l.forEach(id => assert.ok(emps.includes(id), 'pricing lists only name people who stay')));
 });
+
+test('Operations add a new vehicle type; changing or removing types stays with the Admin', async () => {
+  const { put, no } = await boot();
+  const veh = (id, o) => () => ({ id, name: 'Mercedes V-Class', active: true, plates: [], createdBy: 'e3', createdAt: 1, ...o });
+  await no(put('e6', 'vehicleCategories', 'vX', veh('vX', { createdBy: 'e6' })));
+  await no(put('e3', 'vehicleCategories', 'vX', veh('vX', { createdBy: 'e1' })));
+  await no(put('e3', 'vehicleCategories', 'vX', veh('vX', { plates: ['A 1'] })));
+  await put('e3', 'vehicleCategories', 'vX', veh('vX'));
+  await no(put('e3', 'vehicleCategories', 'vX', v => ({ ...v, name: 'Renamed' })));
+  await put('e1', 'vehicleCategories', 'vX', v => ({ ...v, name: 'Mercedes Vito' }));
+});

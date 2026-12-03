@@ -3688,3 +3688,7 @@ The sum of the vehicle types. = مجموع أنواع العربيات.
 Enter the selling price for every vehicle type = اكتب سعر البيع لكل نوع عربية
 Price per vehicle type = السعر لكل نوع عربية
 cost # = التكلفة #
++ Add a new type… = + إضافة نوع جديد…
+Name of the new vehicle type = اسم نوع العربية الجديد
+Vehicle type added. The Admin has been notified. = اتضاف نوع العربية، واتبعت إشعار للأدمن.
+That vehicle type exists but is switched off. Ask the Admin to switch it on. = نوع العربية ده موجود بس متوقف. اطلب من الأدمن يشغّله.

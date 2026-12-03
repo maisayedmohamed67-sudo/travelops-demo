@@ -1792,7 +1792,7 @@ function svcFields(s,ctx){const b=s.bk,B=SB(s,ctx),E=k=>B.err('bk.'+k);let h='';
       <button type="button" class="btn sm" onclick="${ctx.act('addSeg','')}">+ Add segment</button>${E('segments')?`<div class="ferr">${E('segments')}</div>`:''}</div></div>`;
     h+=FL('Adults',B.nm('bk.adults'),{req:true,id:B.id('bk.adults'),err:E('adults')})+FL('Children',B.nm('bk.children'),{id:B.id('bk.children')})+FL('Infants',B.nm('bk.infants'),{id:B.id('bk.infants')});break}
   case 'transport':h=FL('Transportation type',B.seg('bk.transportType',TRANSPORT_TYPES),{req:true,span:2,err:E('transportType')});if(!b.transportType){h+=`<div class="fld s2 small muted" style="align-self:end">Choose a type to see its fields.</div>`;break}
-    {const VL=vlinesOf(b),vopt=sel=>`<option value="">Select vehicle…</option>${S.vehicleCategories.filter(x=>x.active||x.id===sel).map(x=>`<option value="${x.id}" ${sel===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}`;
+    {const VL=vlinesOf(b),vopt=sel=>`<option value="">Select vehicle…</option>${S.vehicleCategories.filter(x=>x.active||x.id===sel).map(x=>`<option value="${x.id}" ${sel===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}${vCanAdd()?'<option value="__newveh">+ Add a new type…</option>':''}`;
     h+=FL('Vehicles',`<div class="vlines">${VL.map((x,i)=>`<div class="vline"><select class="ctl${E('vehicleId')&&!x.vid?' err':''}" id="${B.id('bk.vlines.'+i+'.vid')}" aria-label="Vehicle type ${i+1}" onchange="${ctx.b('bk.vlines.'+i+'.vid','text')}">${vopt(x.vid)}</select><input class="ctl${E('vehicles')&&!(+x.n>0)?' err':''}" type="number" min="1" step="1" aria-label="Number of vehicles of type ${i+1}" id="${B.id('bk.vlines.'+i+'.n')}" value="${x.n??''}" ${ctx.ev}="${ctx.b('bk.vlines.'+i+'.n','int')}"><span class="small muted">vehicle(s)</span>${VL.length>1?`<button type="button" class="btn sm ghost" title="Move this vehicle type to its own transport service, with its own supplier" onclick="${ctx.act('splitVline',i)}">Separate</button>`:''}${VL.length>1?`<button type="button" class="btn sm ghost danger" aria-label="Remove vehicle type ${i+1}" onclick="${ctx.act('rmVline',i)}">✕</button>`:''}</div>`).join('')}</div><button type="button" class="btn sm" onclick="${ctx.act('addVline','')}">+ Add vehicle type</button>`,{req:true,span:4,id:B.id('bk.vlines.0.vid'),err:E('vehicleId')||E('vehicles')})}
     h+=FL('Passengers',B.nm('bk.pax',{min:1}),{req:true,id:B.id('bk.pax'),err:E('pax')})+FL('Luggage items',B.nm('bk.luggage'),{id:B.id('bk.luggage')});
     if(b.transportType==='Rent Per Day')h+=FL('Rental start',B.date('bk.startDate'),{req:true,id:B.id('bk.startDate'),err:E('startDate')})+FL('Rental end',B.date('bk.endDate',{min:dOnly(b.startDate)}),{req:true,id:B.id('bk.endDate'),err:E('endDate')})+FL('Duration',`<div class="ctl ro">${rentDays(b)?rentDays(b)+' day'+(rentDays(b)>1?'s':''):'—'}</div>`,{auto:true})+FL('Driver',B.sel('bk.withDriver',['With Driver','Self Drive']),{id:B.id('bk.withDriver')})
@@ -6291,6 +6291,25 @@ splitVline=(function(o){return function(s,li){const ns=o(s,li);if(ns&&typeof ns=
 qLines=(function(o){return function(r,sel){return o(r,sel).map(l=>{const s=svcOf(r,l.sid),P=s&&vSellParts(s);return P?{...l,parts:P.map(p=>({...p,gross:Math.round(conv(p.gross,s.currency,r.currency)*100)/100}))}:l})}})(qLines);
 bkSummary=(function(o){return function(s){const P=vSellParts(s);return o(s)+(P?`<span>Price per vehicle type</span><span>${esc(P.map(p=>vPartTxt(p,s.currency)).join(' · '))}</span>`:'')}})(bkSummary);
 (function(){const st=document.createElement('style');st.textContent=`.pq-vt{margin-bottom:10px}.pq-vrow{display:grid;grid-template-columns:minmax(0,1fr) 110px 90px;gap:8px;align-items:center;margin-top:6px}.pq-vrow input{width:100%;padding:8px 10px;border:1px solid var(--line,#d9e0ea);border-radius:8px;font:inherit}.pq-vrow span:last-child{text-align:end}input.pq-price.ro{background:#f3f5f8}.qd-part{display:flex;justify-content:space-between;gap:12px;font-size:12px;padding-inline-start:10px;border-inline-start:2px solid #e3e8f0;margin-top:2px}`;document.head.appendChild(st)})();
+/* ===== v32 · employees add a new vehicle type from the dropdown; the Admin is notified ===== */
+function vCanAdd(){const e=me();return !!e&&(e.isAdmin||isOps(e))}
+function addVehType(sel){
+  const prev=sel.dataset.prev||'';
+  const n=(prompt(acctT('Name of the new vehicle type'))||'').trim().replace(/\s+/g,' ').slice(0,60);
+  if(!n){sel.value=prev;return}
+  let v=S.vehicleCategories.find(x=>x.name.toLowerCase()===n.toLowerCase());
+  if(v){if(v.active===false){toast('That vehicle type exists but is switched off. Ask the Admin to switch it on.','warn');sel.value=prev;return}}
+  else{
+    const u=me();v={id:uid('v'),name:n,active:true,plates:[],createdBy:u.id,createdAt:Date.now()};
+    S.vehicleCategories.push(v);
+    notify(admins(),'New vehicle type added: '+n+' (by '+u.name+')','admin');
+    toast('Vehicle type added. The Admin has been notified.');
+  }
+  if(![...sel.options].some(o=>o.value===v.id)){const o=document.createElement('option');o.value=v.id;o.textContent=v.name;sel.insertBefore(o,sel.querySelector('option[value="__newveh"]'))}
+  sel.value=v.id;sel.dispatchEvent(new Event('change'));
+}
+document.addEventListener('focusin',e=>{const t=e.target;if(t&&t.tagName==='SELECT'&&t.querySelector('option[value="__newveh"]'))t.dataset.prev=t.value},true);
+document.addEventListener('change',e=>{const t=e.target;if(t&&t.tagName==='SELECT'&&t.value==='__newveh'){e.stopPropagation();e.stopImmediatePropagation();addVehType(t)}},true);
 /* the server's data is compared from here on: every section above has run its migration */
 if(AUTH){render();NET.start()}
 </script>
