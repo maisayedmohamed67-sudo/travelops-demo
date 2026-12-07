@@ -3530,7 +3530,7 @@ function wsConfirmation(r){const list=r.services.filter(s=>s.status!=='Cancelled
    <div class="wsgrid" style="margin-top:14px"><div class="wsmain"><div class="card"><h3>Booking details sent to the customer</h3><div class="tblwrap"><table class="mini"><thead><tr><th>Service</th><th>Dates</th><th>Booking details</th><th>Status</th></tr></thead><tbody>${confLines(r).map(({s,d})=>`<tr><td><b>${esc(s.title)}</b><div class="small muted">${esc(supName(s)||'')}</div></td><td class="small">${esc(svcDates(s)||'—')}</td><td class="small">${d.map(esc).join('<br>')||'<span class="amber">No confirmation details yet</span>'}</td><td><span class="badge b-${SVC_COLOR[s.status]}">${s.status}</span></td></tr>`).join('')}</tbody></table></div></div></div>
    <aside class="wsside"><div class="card"><h3>Still to confirm</h3>${out.map(s=>`<div class="small">• ${esc(s.title)} — <b>${s.status}</b> <button class="linkbtn" onclick="openWs('${r.id}','booking','${s.id}')">Open in Booking</button></div>`).join('')||'<div class="small green">All services confirmed.</div>'}</div>
     <div class="card"><h3>Vouchers</h3>${docs.map(d=>`<div class="small">📄 ${esc(d.name)} <span class="muted">· ${esc(d.svc)}</span></div>`).join('')||'<div class="small muted">No documents recorded.</div>'}</div>
-    <div class="card"><h3>Close request</h3>${r.completedAt?`<div class="green b">Completed ${fmtDT(r.completedAt)}</div>`:cl.length?`<div class="small">${cl.map(x=>`<div>• ${esc(x)}</div>`).join('')}</div><div class="fhint">The request stays open until these are done.</div>`:`<button class="btn primary" onclick="completeReq('${r.id}')">Close request</button><div class="fhint">All services confirmed, confirmation sent and every payment verified by Finance.</div>`}</div></aside></div>`}
+    <div class="card"><h3>Close request</h3>${r.cancelledAt?`<div class="red b">Cancelled ${fmtDT(r.cancelledAt)}</div><div class="small">${esc(r.cancelReason||"")}</div>`:r.completedAt?`<div class="green b">Completed ${fmtDT(r.completedAt)}</div>`:cl.length?`<div class="small">${cl.map(x=>`<div>• ${esc(x)}</div>`).join('')}</div><div class="fhint">The request stays open until these are done.</div>`:`<button class="btn primary" onclick="completeReq('${r.id}')">Close request</button><div class="fhint">All services confirmed, confirmation sent and every payment verified by Finance.</div>`}</div></aside></div>`}
 function closeBlockers(r){const e=[],out=r.services.filter(s=>s.status!=='Cancelled'&&s.status!=='Confirmed'),rc=reqReceivable(r);
   if(r.stage!=='Confirmation')e.push('The request isn’t in the Confirmation stage yet.');if(out.length)e.push(`${out.length} service(s) not confirmed.`);if(!r.confirmationSentAt)e.push('The confirmation hasn’t been sent to the customer.');
   if(rc&&rc.out>0.004)e.push(`Waiting for Finance to verify payments — ${money(rc.out,rc.cur)} still open${rc.pending>0?` (${money(rc.pending,rc.cur)} submitted, awaiting verification)`:''}.`);return e}
@@ -6310,6 +6310,22 @@ function addVehType(sel){
 }
 document.addEventListener('focusin',e=>{const t=e.target;if(t&&t.tagName==='SELECT'&&t.querySelector('option[value="__newveh"]'))t.dataset.prev=t.value},true);
 document.addEventListener('change',e=>{const t=e.target;if(t&&t.tagName==='SELECT'&&t.value==='__newveh'){e.stopPropagation();e.stopImmediatePropagation();addVehType(t)}},true);
+/* ===== v33 · cancel a whole request, with a reason; it leaves the open lists and stays readable ===== */
+const reqCancelled=r=>!!(r&&r.cancelledAt);
+const reqHasMoney=r=>(r.payments||[]).some(p=>(p.receipts||[]).some(x=>x.acct!=='Rejected'));
+function canCancelReq(r){const u=me();if(!u||!r||r.completedAt)return false;return !!(u.isAdmin||r.assignee===u.id||['leader','manager'].includes((u.roles||{}).ops))}
+function openCancelReq(rid){const r=getReq(rid);if(!canCancelReq(r))return toast('Only the employee who took the request, a team leader or manager, or an Admin can cancel it','warn');
+  if(reqHasMoney(r))return toast('This request has payments. Finance must reverse them before it can be cancelled.','warn');
+  modal('<h2>'+acctT('Cancel request')+' '+esc(r.id)+'?</h2><p class="muted">'+acctT('The request and all its services are marked as cancelled. It leaves the open requests but stays in the history.')+'</p><label class="lbl" for="cxWhy">'+acctT('Reason')+' *</label><textarea id="cxWhy" class="ctl" rows="3" maxlength="300" style="width:100%"></textarea><div class="flex" style="justify-content:flex-end;margin-top:12px"><button class="btn" onclick="closeModal()">'+acctT('Back')+'</button><button class="btn danger" onclick="doCancelReq(\''+r.id+'\')">'+acctT('Cancel request')+'</button></div>','460px');setTimeout(()=>$('#cxWhy')&&$('#cxWhy').focus(),30)}
+function doCancelReq(rid){const r=getReq(rid),why=(($('#cxWhy')||{}).value||'').trim();if(!why)return toast('Write the reason for cancelling','warn');
+  if(!canCancelReq(r)||reqHasMoney(r))return closeModal();
+  const u=me(),now=Date.now();r.services.forEach(x=>{if(x.status!=='Cancelled')x.status='Cancelled'});
+  r.cancelledAt=now;r.cancelledBy=u.id;r.cancelReason=why.slice(0,300);r.completedAt=now;
+  log(r,'Request cancelled by '+u.name+': '+r.cancelReason);closeModal();commit();toast('Request cancelled')}
+stageActions=(function(o){return function(r){if(reqCancelled(r))return '<div class="flex wrap"><span class="badge b-red">Cancelled</span></div>';const h=o(r);return canCancelReq(r)?h.replace(/<\/div>$/,'<button class="btn ghost danger" onclick="openCancelReq(\''+r.id+'\')">Cancel request</button></div>'):h}})(stageActions);
+overall=(function(o){return function(r){return reqCancelled(r)?{t:'Cancelled',c:'red'}:o(r)}})(overall);
+reqStatus=(function(o){return function(r){return reqCancelled(r)?{t:'Cancelled',c:'red'}:o(r)}})(reqStatus);
+repStage=(function(o){return function(r){return reqCancelled(r)?'Cancelled':o(r)}})(repStage);
 /* the server's data is compared from here on: every section above has run its migration */
 if(AUTH){render();NET.start()}
 </script>

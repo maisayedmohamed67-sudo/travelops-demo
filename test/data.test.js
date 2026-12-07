@@ -442,3 +442,18 @@ test('everyone gets the highest request number, so a new request never takes a n
   assert.deepEqual((await get('e2', 'single', 'reqSeq')).body, { 2026: 1007 });
   assert.deepEqual((await get('e1', 'single', 'reqSeq')).body, { 2026: 1007 });
 });
+
+test('a request is cancelled by the employee who took it, with a reason and no payments; only an Admin brings it back', async () => {
+  const { put, no } = await boot();
+  const cancel = (why, o) => r => ({ ...r, cancelledAt: 9, cancelledBy: 'x', cancelReason: why, completedAt: 9, services: r.services.map(s => ({ ...s, status: 'Cancelled' })), activity: [...r.activity, { id: 'a9' }], ...o });
+  await no(put('e2', 'requests', 'RQ-1', cancel('test')));
+  await no(put('e3', 'requests', 'RQ-2', cancel('  ')));
+  await put('e3', 'requests', 'RQ-2', cancel('Customer changed plans'));
+  await no(put('e3', 'requests', 'RQ-2', r => ({ ...r, cancelledAt: null, completedAt: null })));
+  await put('e1', 'requests', 'RQ-2', r => ({ ...r, cancelledAt: null, completedAt: null }));
+});
+
+test('an empty database sends nothing, so the first Admin can start it', async () => {
+  const store = memoryStore();
+  assert.deepEqual((await data.pull(store, user('e1'))).docs, []);
+});
