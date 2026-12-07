@@ -1886,7 +1886,7 @@ let ND=null;
 const ND_TABS=['Customer','Request Details','Services','Review & Save'];
 const SVC_DESC={vip:'Meet & assist, lounges, VIP meetings',hotel:'Rooms by hotel, room-by-room',flight:'One way, return or multi-city',other:'Restaurants, museums, boats, concierge',transport:'Rent per day or pickup & drop-off'};
 const SVC_ICON={vip:'★',hotel:'🏨',flight:'✈',other:'◆',transport:'🚐'};
-function nextId(){const y=new Date().getFullYear();let n=Math.max(1000,...S.requests.map(r=>{const m=r.id.match(/^RQ-(\d{4})-(\d+)$/);return m&&+m[1]===y?+m[2]:0}))+1;let id;do{id=`RQ-${y}-${String(n++).padStart(4,'0')}`}while(getReq(id));return id}
+function nextId(){const y=new Date().getFullYear();let n=Math.max(1000,+((S.reqSeq||{})[y])||0,...S.requests.map(r=>{const m=r.id.match(/^RQ-(\d{4})-(\d+)$/);return m&&+m[1]===y?+m[2]:0}))+1;let id;do{id=`RQ-${y}-${String(n++).padStart(4,'0')}`}while(getReq(id));return id}
 function newDraft(){const u=me();return{draftId:null,tab:0,custType:'Corporate',companyId:'',contactIdx:'',individualId:'',cf:null,contactMethod:'Email',
   outlook:{subject:'',conversationId:'',messageId:'',fromAddress:'',fromName:''},intake:null,receivedLocked:false,contactRef:'',subject:'',receivedAt:localStr(Date.now()),priority:'Normal',currency:'USD',
   travelStart:'',travelEnd:'',pax:'',v3:true,assignMode:isOps(u)?'me':'unassigned',assignee:'',quoteDueDate:'',quoteDueTime:'',replyState:'awaiting',repliedAt:'',note:'',services:[],open:null,dirty:false,status:'new',savedAt:null,showErrs:false}}
@@ -3896,14 +3896,14 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
    A refused or conflicting save stores nothing: the page goes back to the server's data. */
 const NET=(()=>{
   const LISTS=['employees','requests','agencies','individuals','hotels','airlines','suppliers','supplierRequests','notifications','drafts','templates','inbox','vehicleCategories','customTypes','adminLog','trips','fin.accounts','fin.txns','fin.payables','fin.statements','fin.advances','fin.audit','fin.custMsgs','hr.cands','hr.interviews','hr.reqs','webTours'];
-  const SINGLES=['settings','company','destinations','otherTypes','draftSeq','schema','fin.schema','fin.seq','fin.methods','fin.expCats','fin.expCatOff','fin.policy','fin.demoNote','hr.seq','hr.rseq'];
+  const SINGLES=['settings','company','destinations','otherTypes','draftSeq','schema','fin.schema','fin.seq','fin.methods','fin.expCats','fin.expCatOff','fin.policy','fin.demoNote','hr.seq','hr.rseq','reqSeq'];
   const N={ready:false,rev:0,docs:new Map(),sent:new Map(),timer:0,busy:false,failed:false};
   const at=(o,p)=>p.split('.').reduce((x,k)=>x==null?x:x[k],o);
   const put=(o,p,v)=>{const ks=p.split('.'),last=ks.pop();let x=o;ks.forEach(k=>{x=x[k]=x[k]||{}});x[last]=v};
   const key=(c,id)=>c+'\n'+id;
   function flatten(st){const m=new Map();
     LISTS.forEach(c=>{const L=at(st,c);if(!Array.isArray(L))return;const n={};L.forEach((d,i)=>{let id=c==='customTypes'?d.key:d.id;if(c==='adminLog'){const b=`${d.at}-${d.by}`;n[b]=(n[b]||0)+1;id=b+'-'+n[b]}if(id==null)return;id=String(id);m.set(key(c,id),{c,id,first:i===0,json:JSON.stringify(d)})})});
-    SINGLES.forEach(id=>{let v=at(st,id);if(v===undefined)return;if(id==='settings'){v={...v};delete v.currentUser}m.set(key('single',id),{c:'single',id,json:JSON.stringify(v)})});
+    SINGLES.forEach(id=>{let v=at(st,id);if(v===undefined||id==='reqSeq')return;if(id==='settings'){v={...v};delete v.currentUser}m.set(key('single',id),{c:'single',id,json:JSON.stringify(v)})});
     return m}
   function build(docs){const st={lastOpen:{}};LISTS.forEach(c=>put(st,c,[]));
     [...docs.values()].sort((a,b)=>a.o-b.o).forEach(d=>{const v=JSON.parse(d.json);if(d.c==='single')put(st,d.id,v);else at(st,d.c).push(v)});

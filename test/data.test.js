@@ -434,3 +434,11 @@ test('Operations add a new vehicle type; changing or removing types stays with t
   await no(put('e3', 'vehicleCategories', 'vX', v => ({ ...v, name: 'Renamed' })));
   await put('e1', 'vehicleCategories', 'vX', v => ({ ...v, name: 'Mercedes Vito' }));
 });
+
+test('everyone gets the highest request number, so a new request never takes a number already used', async () => {
+  const { see, get, put } = await boot();
+  await put('e1', 'requests', 'RQ-2026-1007', () => ({ ...REQ, id: 'RQ-2026-1007', assignee: 'e1', services: [], payments: [] }));
+  assert.ok(!(await see('e2')).some(d => d.id === 'RQ-2026-1007'));
+  assert.deepEqual((await get('e2', 'single', 'reqSeq')).body, { 2026: 1007 });
+  assert.deepEqual((await get('e1', 'single', 'reqSeq')).body, { 2026: 1007 });
+});
